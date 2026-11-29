@@ -1540,6 +1540,36 @@ memory = "code"
 signature = "void (char* text, uint64_t size)"
 note = "uppers a text in place with the C runtime's toupper up to its first zero or size bytes (map_upper_block is its loop body); the plugin replaces it whole and uppers ASCII only"
 
+[symbol.list_start_block]
+sha256 = "4D62B78EC928F252FAD4D58014CDB7D1E1925BD4556A99E594C380B4CD908D05"
+size = 26
+build."eu4-1.37.5-steam-win64" = { rva = 0x159F6A3 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x15961C3 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x15961C3 }
+memory = "code"
+resume = "list_start_return"
+note = "the set-up of 0x159F510's glyph loop; the plugin also finds where the text may break"
+
+[symbol.list_break_block]
+sha256 = "0121FA374EEE3BD844584C25BD7521399A79DAE0828246A2E343F4D407FCAD38"
+size = 22
+build."eu4-1.37.5-steam-win64" = { rva = 0x159F85B }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x159637B }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x159637B }
+memory = "code"
+resume = "list_break_return"
+note = "0x159F510 keeps a space's offset as the last place to end a line and sets the width since it to 0; the plugin also does so before a glyph where Unicode's rules allow a break"
+
+[symbol.list_line_start_block]
+sha256 = "62C1C68CB7A11587BACC2E80AFF088C143A1EA0196F4ADB0665EC4BEF43D34E5"
+size = 11
+build."eu4-1.37.5-steam-win64" = { rva = 0x159FBA1 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x15966C1 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x15966C1 }
+memory = "code"
+resume = "list_line_start_return"
+note = "after a line ends at the last break, 0x159F510 starts the next one after the space; the plugin starts it at the glyph when the break was not a space"
+
 [symbol.country_find_call_efc38f]
 build."eu4-1.37.5-steam-win64" = { rva = 0xEFC38F, sha256 = "F40CFEEC99BBE45204609F0B9E5362BCB178BB0AFC50057B1A5414594D6B7EC4", size = 5 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0xEFAB3F, sha256 = "A6BE6CEED5945A053895B082436964CE494D218CE034335C19734E1232F90065", size = 5 }
@@ -2605,6 +2635,15 @@ build."eu4-1.37.5.0-gog-win64" = { rva = 0x1595D06 }
 memory = "code"
 note = "where a replaced block continues"
 
+[symbol.list_start_return]
+sha256 = "5CCF3204FFD93FC52B3665CA658CE80C74117F18670C857D4697179682B2B6E8"
+size = 4
+build."eu4-1.37.5-steam-win64" = { rva = 0x159F6BD }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x15961DD }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x15961DD }
+memory = "code"
+note = "where a replaced block continues"
+
 [symbol.list_format_return]
 sha256 = "E669BE14C3E58FD8F41313CB6EBB86B12AEBC1E65EC3712E7C2894D79217E4F3"
 size = 4
@@ -2623,6 +2662,15 @@ build."eu4-1.37.5.0-gog-win64" = { rva = 0x1596369 }
 memory = "code"
 note = "where a replaced block continues"
 
+[symbol.list_break_return]
+sha256 = "F6D21FDED0767CDA9179FC8DD9FF12F1CAECE8129978B38804807F788CE0779A"
+size = 4
+build."eu4-1.37.5-steam-win64" = { rva = 0x159F871 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1596391 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1596391 }
+memory = "code"
+note = "where a replaced block continues"
+
 [symbol.list_measure_return]
 sha256 = "170B99D3BEA04BC081E3C8D9EE2A669A9A533478201BEEF29A9186D79896DF84"
 size = 4
@@ -2638,6 +2686,15 @@ size = 4
 build."eu4-1.37.5-steam-win64" = { rva = 0x159F9B7 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x15964D7 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x15964D7 }
+memory = "code"
+note = "where a replaced block continues"
+
+[symbol.list_line_start_return]
+sha256 = "6757F78CA970004A8B25D66473726ADE92AFC3F7F6D730CDA9232432371C7F49"
+size = 4
+build."eu4-1.37.5-steam-win64" = { rva = 0x159FBAC }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x15966CC }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x15966CC }
 memory = "code"
 note = "where a replaced block continues"
 

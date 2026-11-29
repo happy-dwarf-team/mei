@@ -184,6 +184,20 @@ OWN_HOOKS = {
                          "uppers a text in place with the C runtime's toupper up to its first zero or size bytes "
                          "(map_upper_block is its loop body); the plugin replaces it whole and uppers ASCII only"),
 }
+# Blocks of this plugin's own, which the original does not have: name -> (Steam address, size,
+# the continuation's name, note). They let the routine that wraps a text box's text into lines
+# (0x159F510, the routine of list_format_block) break where Unicode's rules allow, as the
+# drawing routines do with main_wrap_block.
+OWN_BLOCKS = {
+    "list_start_block": (0x159F6A3, 26, "list_start_return",
+                         "the set-up of 0x159F510's glyph loop; the plugin also finds where the text may break"),
+    "list_break_block": (0x159F85B, 22, "list_break_return",
+                         "0x159F510 keeps a space's offset as the last place to end a line and sets the width since "
+                         "it to 0; the plugin also does so before a glyph where Unicode's rules allow a break"),
+    "list_line_start_block": (0x159FBA1, 11, "list_line_start_return",
+                              "after a line ends at the last break, 0x159F510 starts the next one after the space; "
+                              "the plugin starts it at the glyph when the break was not a space"),
+}
 # Calls the original recognises by where they return on Steam (native_search.cpp, and plugin.cpp
 # for text input): their call instructions, so that the plugin finds them on every build.
 CALL_SITES = {
@@ -316,6 +330,10 @@ for name, (rva, kind, note) in INLINE.items():
 for name, (rva, signature, note) in OWN_HOOKS.items():
     out += [f"[symbol.{name}]", *where(name, rva, 16), 'memory = "code"', f'signature = "{signature}"',
             f'note = "{note}"', ""]
+for name, (rva, size, resume, note) in OWN_BLOCKS.items():
+    out += [f"[symbol.{name}]", *where(name, rva, size), 'memory = "code"', f'resume = "{resume}"',
+            f'note = "{note}"', ""]
+    continuations.setdefault(rva + size, resume)
 for rva, (name, size, note) in CALL_SITES.items():
     out += [f"[symbol.{name}]", *where(name, rva, size), 'memory = "code"',
             f'note = "{note}; the plugin maps where it returns to the Steam address the original checks"', ""]

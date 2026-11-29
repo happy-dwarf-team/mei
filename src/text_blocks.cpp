@@ -111,7 +111,8 @@ struct Natives {
 
 // Where the text a routine lays out may break (line_breaks), set at its first character.
 // Per thread, as the original's: a shared_ptr assigned on two threads at once frees twice.
-thread_local std::shared_ptr<const eu4unicode::FormattedText> g_main_breaks, g_button_breaks, g_popup_breaks;
+thread_local std::shared_ptr<const eu4unicode::FormattedText> g_main_breaks, g_button_breaks, g_popup_breaks,
+    g_list_breaks;
 
 // --- the main text routine (0x15988E0) ---
 
@@ -376,6 +377,49 @@ void list_advance(Cpu& c) noexcept {
     c.rsi = c.rbx;
     c.rcx = at<std::uint32_t>(c.rdi + 0x10);
     c.r9 = at<std::uint8_t>(c.rbp + 0x148);
+}
+
+// Mei's own blocks in 0x159F510, the routine that wraps a text box's text into lines (it writes
+// the text with a line feed where each line ends, or only measures it) and gives its size. It
+// ends a line only at the last space, so without these blocks a Chinese paragraph ended a line
+// at whatever glyph went past the width, and the line after it counted from 0 without that
+// glyph: every line but the first was one glyph too long, and the drawing put that glyph on a
+// line of its own; a box it only measures came out about twice as tall as its text.
+
+// The loop's set-up, then where the text may break.
+void list_start(Cpu& c) noexcept {
+    c.rbx = low(c.r10);
+    c.rcx = at<std::uint32_t>(c.rdi + 0x10);
+    c.r9 = at<std::uint8_t>(c.rbp + 0x148);
+    c.r12 = low(c.rbx);
+    c.r15 = at<std::uint64_t>(c.rbp + 0x110);
+    compare_flags<std::uint32_t>(c, static_cast<std::uint32_t>(c.rcx), 0);
+    g_list_breaks = line_breaks(engine_text(c.rdi));
+}
+
+// RAX + RDX is the glyph's first byte. The game keeps a space's offset in R14 and R15 as the last
+// place to end a line and sets the width since it (XMM8) to 0; so does a glyph where Unicode's
+// rules allow a break before it. Text without a character of three or more bytes has no breaks.
+void list_break(Cpu& c) noexcept {
+    const auto offset = static_cast<std::uint32_t>(c.rsi);
+    const bool space = at<std::uint8_t>(c.rax + c.rdx) == ' ';
+    if (space || line_before(g_list_breaks.get(), offset)) {
+        c.xmm[8] = {};
+        c.rax = offset;
+    } else {
+        c.rax = low(c.r14);
+    }
+    c.r14 = c.rax;
+    c.r15 = c.rax;
+}
+
+// The next line starts after the space where the last one ended, or at the glyph it ended before.
+void list_line_start(Cpu& c) noexcept {
+    const auto end = static_cast<std::uint32_t>(c.r15);
+    const auto source = engine_text(c.rdi);
+    const bool space = end >= source.size() || source[end] == ' ';
+    c.r12 = low(end + (space ? 1u : 0u));
+    at<std::uint32_t>(c.rbp + 0x128) = static_cast<std::uint32_t>(c.r12);
 }
 
 void alternate_format(Cpu& c) noexcept {
@@ -823,6 +867,9 @@ std::size_t load_text_blocks(anvil::Host& host, std::vector<anvil::Change>& chan
     replace(sym::list_format_block, list_format);
     replace(sym::list_measure_block, list_measure);
     replace(sym::list_advance_block, list_advance);
+    replace(sym::list_start_block, list_start);
+    replace(sym::list_break_block, list_break);
+    replace(sym::list_line_start_block, list_line_start);
     replace(sym::alternate_format_block, alternate_format);
     replace(sym::alternate_measure_block, alternate_measure);
     replace(sym::alternate_advance_block, alternate_advance);
