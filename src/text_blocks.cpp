@@ -105,14 +105,13 @@ struct Natives {
     std::uintptr_t main_measure_entry, main_plain_entry, button_plain_entry, button_draw_plain_entry,
         bitmap_plain_entry, button_loop, button_end, alternate_end, alternate_plain_entry, popup_plain_entry,
         popup_draw_plain_entry, font_allocate, font_duplicate, font_initialize, font_skip, map_fit_plain_entry,
-        map_justify_single_return, wrap_branch, button_wrap_branch, popup_advance_entry;
+        map_justify_single_return, wrap_branch, button_wrap_branch, popup_advance_entry, map_fit_wrap_skip;
     void* (*engine_new)(std::uint64_t size);
 } g;
 
 // Where the text a routine lays out may break (line_breaks), set at its first character.
 // Per thread, as the original's: a shared_ptr assigned on two threads at once frees twice.
-thread_local std::shared_ptr<const eu4unicode::FormattedText> g_main_breaks, g_button_breaks, g_popup_breaks,
-    g_list_breaks;
+thread_local std::shared_ptr<const eu4unicode::FormattedText> g_main_breaks, g_button_breaks, g_popup_breaks, g_fit_breaks;
 
 // --- the main text routine (0x15988E0) ---
 
@@ -379,49 +378,6 @@ void list_advance(Cpu& c) noexcept {
     c.r9 = at<std::uint8_t>(c.rbp + 0x148);
 }
 
-// Mei's own blocks in 0x159F510, the routine that wraps a text box's text into lines (it writes
-// the text with a line feed where each line ends, or only measures it) and gives its size. It
-// ends a line only at the last space, so without these blocks a Chinese paragraph ended a line
-// at whatever glyph went past the width, and the line after it counted from 0 without that
-// glyph: every line but the first was one glyph too long, and the drawing put that glyph on a
-// line of its own; a box it only measures came out about twice as tall as its text.
-
-// The loop's set-up, then where the text may break.
-void list_start(Cpu& c) noexcept {
-    c.rbx = low(c.r10);
-    c.rcx = at<std::uint32_t>(c.rdi + 0x10);
-    c.r9 = at<std::uint8_t>(c.rbp + 0x148);
-    c.r12 = low(c.rbx);
-    c.r15 = at<std::uint64_t>(c.rbp + 0x110);
-    compare_flags<std::uint32_t>(c, static_cast<std::uint32_t>(c.rcx), 0);
-    g_list_breaks = line_breaks(engine_text(c.rdi));
-}
-
-// RAX + RDX is the glyph's first byte. The game keeps a space's offset in R14 and R15 as the last
-// place to end a line and sets the width since it (XMM8) to 0; so does a glyph where Unicode's
-// rules allow a break before it. Text without a character of three or more bytes has no breaks.
-void list_break(Cpu& c) noexcept {
-    const auto offset = static_cast<std::uint32_t>(c.rsi);
-    const bool space = at<std::uint8_t>(c.rax + c.rdx) == ' ';
-    if (space || line_before(g_list_breaks.get(), offset)) {
-        c.xmm[8] = {};
-        c.rax = offset;
-    } else {
-        c.rax = low(c.r14);
-    }
-    c.r14 = c.rax;
-    c.r15 = c.rax;
-}
-
-// The next line starts after the space where the last one ended, or at the glyph it ended before.
-void list_line_start(Cpu& c) noexcept {
-    const auto end = static_cast<std::uint32_t>(c.r15);
-    const auto source = engine_text(c.rdi);
-    const bool space = end >= source.size() || source[end] == ' ';
-    c.r12 = low(end + (space ? 1u : 0u));
-    at<std::uint32_t>(c.rbp + 0x128) = static_cast<std::uint32_t>(c.r12);
-}
-
 void alternate_format(Cpu& c) noexcept {
     Glyph f{};
     if (!format_layout_glyph({text(c.rbx + c.rbp), static_cast<std::size_t>(c.r12 - c.rbx)}, f)) {
@@ -592,6 +548,34 @@ void map_fit_format(Cpu& c) noexcept {
     }
     c.rdi = low(c.rdi + f.extra);
     c.rdx = low(c.rdi);
+}
+
+// 0x159E510 measures a text box's text, and the event window takes the height of its
+// description from it. It ends a line only after a space, and a line that grows too wide
+// at another glyph starts the next one with the width since the last space: in Chinese,
+// which has no spaces, the paragraph so far, so the next glyph ended a line again and every
+// line counted twice. As in the drawing routine, a line may also end after a glyph where
+// Unicode's rules allow a break (the original's map_fit_begin_hook and map_fit_wrap_hook).
+
+// The loop's set-up, then where the text may break.
+void map_fit_begin(Cpu& c) noexcept {
+    c.r15 = low(c.rcx);
+    c.rsi = low(c.r12);
+    c.rdi = low(c.r12);
+    c.r9 = at<std::uint32_t>(c.rbx + 0x10);
+    g_fit_breaks = line_breaks(engine_text(c.rbx));
+}
+
+// XMM0 is the glyph's height field, scaled by XMM1 below; 0 (XMM8) is a space. RDI is the
+// glyph's last byte.
+void map_fit_wrap(Cpu& c) noexcept {
+    for (int i = 0; i < 4; ++i) {
+        const auto value = static_cast<std::int32_t>(c.xmm[0].u32[i]);
+        c.xmm[0].f32[i] = static_cast<float>(value);
+    }
+    c.xmm[0].f32[0] *= c.xmm[1].f32[0];
+    const bool space = c.xmm[0].f32[0] == c.xmm[8].f32[0];
+    if (!wrap_after(g_fit_breaks.get(), static_cast<std::uint32_t>(c.rdi) + 1, space)) c.rip = g.map_fit_wrap_skip;
 }
 
 void map_fit_measure(Cpu& c) noexcept {
@@ -794,7 +778,9 @@ std::size_t load_map_blocks(anvil::Host& host, std::vector<anvil::Change>& chang
     replace(sym::map_measure_block, map_measure);
     replace(sym::map_draw_block, map_draw);
     replace(sym::map_fit_format_block, map_fit_format);
+    replace(sym::map_fit_begin_block, map_fit_begin);
     replace(sym::map_fit_measure_block, map_fit_measure);
+    replace(sym::map_fit_wrap_block, map_fit_wrap);
     replace(sym::map_fit_icon_end_block, map_fit_icon_end);
     replace(sym::map_vertex_count_block, map_vertex_count);
     replace(sym::map_justify_draw_block, map_justify_draw);
@@ -835,6 +821,7 @@ std::size_t load_text_blocks(anvil::Host& host, std::vector<anvil::Change>& chan
     g.popup_draw_plain_entry = address(sym::popup_draw_plain_entry);
     g.wrap_branch = address(sym::wrap_branch);
     g.button_wrap_branch = address(sym::button_wrap_branch);
+    g.map_fit_wrap_skip = address(sym::map_fit_wrap_skip);
     g.popup_advance_entry = address(sym::popup_advance_entry);
 
     const auto start = changes.size();
@@ -867,9 +854,6 @@ std::size_t load_text_blocks(anvil::Host& host, std::vector<anvil::Change>& chan
     replace(sym::list_format_block, list_format);
     replace(sym::list_measure_block, list_measure);
     replace(sym::list_advance_block, list_advance);
-    replace(sym::list_start_block, list_start);
-    replace(sym::list_break_block, list_break);
-    replace(sym::list_line_start_block, list_line_start);
     replace(sym::alternate_format_block, alternate_format);
     replace(sym::alternate_measure_block, alternate_measure);
     replace(sym::alternate_advance_block, alternate_advance);
