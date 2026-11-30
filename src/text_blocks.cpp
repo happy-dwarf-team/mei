@@ -105,13 +105,13 @@ struct Natives {
     std::uintptr_t main_measure_entry, main_plain_entry, button_plain_entry, button_draw_plain_entry,
         bitmap_plain_entry, button_loop, button_end, alternate_end, alternate_plain_entry, popup_plain_entry,
         popup_draw_plain_entry, font_allocate, font_duplicate, font_initialize, font_skip, map_fit_plain_entry,
-        map_justify_single_return, wrap_branch, button_wrap_branch, popup_advance_entry;
+        map_justify_single_return, wrap_branch, button_wrap_branch, popup_advance_entry, map_fit_wrap_skip;
     void* (*engine_new)(std::uint64_t size);
 } g;
 
 // Where the text a routine lays out may break (line_breaks), set at its first character.
 // Per thread, as the original's: a shared_ptr assigned on two threads at once frees twice.
-thread_local std::shared_ptr<const eu4unicode::FormattedText> g_main_breaks, g_button_breaks, g_popup_breaks;
+thread_local std::shared_ptr<const eu4unicode::FormattedText> g_main_breaks, g_button_breaks, g_popup_breaks, g_fit_breaks;
 
 // --- the main text routine (0x15988E0) ---
 
@@ -550,6 +550,34 @@ void map_fit_format(Cpu& c) noexcept {
     c.rdx = low(c.rdi);
 }
 
+// 0x159E510 measures a text box's text, and the event window takes the height of its
+// description from it. It ends a line only after a space, and a line that grows too wide
+// at another glyph starts the next one with the width since the last space: in Chinese,
+// which has no spaces, the paragraph so far, so the next glyph ended a line again and every
+// line counted twice. As in the drawing routine, a line may also end after a glyph where
+// Unicode's rules allow a break (the original's map_fit_begin_hook and map_fit_wrap_hook).
+
+// The loop's set-up, then where the text may break.
+void map_fit_begin(Cpu& c) noexcept {
+    c.r15 = low(c.rcx);
+    c.rsi = low(c.r12);
+    c.rdi = low(c.r12);
+    c.r9 = at<std::uint32_t>(c.rbx + 0x10);
+    g_fit_breaks = line_breaks(engine_text(c.rbx));
+}
+
+// XMM0 is the glyph's height field, scaled by XMM1 below; 0 (XMM8) is a space. RDI is the
+// glyph's last byte.
+void map_fit_wrap(Cpu& c) noexcept {
+    for (int i = 0; i < 4; ++i) {
+        const auto value = static_cast<std::int32_t>(c.xmm[0].u32[i]);
+        c.xmm[0].f32[i] = static_cast<float>(value);
+    }
+    c.xmm[0].f32[0] *= c.xmm[1].f32[0];
+    const bool space = c.xmm[0].f32[0] == c.xmm[8].f32[0];
+    if (!wrap_after(g_fit_breaks.get(), static_cast<std::uint32_t>(c.rdi) + 1, space)) c.rip = g.map_fit_wrap_skip;
+}
+
 void map_fit_measure(Cpu& c) noexcept {
     const auto d = decode_glyph(text(c.rax + c.rdx));
     c.rdi = low(c.rdi + d.extra);
@@ -750,7 +778,9 @@ std::size_t load_map_blocks(anvil::Host& host, std::vector<anvil::Change>& chang
     replace(sym::map_measure_block, map_measure);
     replace(sym::map_draw_block, map_draw);
     replace(sym::map_fit_format_block, map_fit_format);
+    replace(sym::map_fit_begin_block, map_fit_begin);
     replace(sym::map_fit_measure_block, map_fit_measure);
+    replace(sym::map_fit_wrap_block, map_fit_wrap);
     replace(sym::map_fit_icon_end_block, map_fit_icon_end);
     replace(sym::map_vertex_count_block, map_vertex_count);
     replace(sym::map_justify_draw_block, map_justify_draw);
@@ -791,6 +821,7 @@ std::size_t load_text_blocks(anvil::Host& host, std::vector<anvil::Change>& chan
     g.popup_draw_plain_entry = address(sym::popup_draw_plain_entry);
     g.wrap_branch = address(sym::wrap_branch);
     g.button_wrap_branch = address(sym::button_wrap_branch);
+    g.map_fit_wrap_skip = address(sym::map_fit_wrap_skip);
     g.popup_advance_entry = address(sym::popup_advance_entry);
 
     const auto start = changes.size();
