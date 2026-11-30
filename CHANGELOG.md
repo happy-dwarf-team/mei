@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.9.1](https://github.com/happy-dwarf-team/mei/compare/v0.9.0...v0.9.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* ask whether the Rich Presence call exists before redirecting it ([#96](https://github.com/happy-dwarf-team/mei/issues/96)) ([cf65c7a](https://github.com/happy-dwarf-team/mei/commit/cf65c7a8c23ef16f317040b940ac3ac5972a1369))
+* measure a text box's Chinese text where Unicode allows a break ([#97](https://github.com/happy-dwarf-team/mei/issues/97)) ([e253482](https://github.com/happy-dwarf-team/mei/commit/e253482e49249991be96f03affd1fa469411c2d0))
+* symbols.toml no longer lists the original's speed-key hook, which Mei does not use and which current Anvil's `anvil check --exe` rejects; nothing changes in the game ([384bc2a](https://github.com/happy-dwarf-team/mei/commit/384bc2abd14ef647da184ccd508a693ace1243f5))
+
+
+### Build
+
+* Mei now needs Anvil 1.10 or newer (was 1.9), because it checks the game's code by its digest instead of a copy of its bytes; nothing else changes for players ([#91](https://github.com/happy-dwarf-team/mei/issues/91)) ([3399c29](https://github.com/happy-dwarf-team/mei/commit/3399c295e19ed98c30dac526dfb6541f6675530b))
+* use the Anvil 1.27.0 SDK ([#98](https://github.com/happy-dwarf-team/mei/issues/98)) ([6fb0bbe](https://github.com/happy-dwarf-team/mei/commit/6fb0bbea1a9fc65d7c1c108218a201b2fe5b70bd))
+
 ## [0.9.0](https://github.com/happy-dwarf-team/mei/compare/v0.8.1...v0.9.0) (2026-11-18)
 
 
