@@ -1,7 +1,7 @@
 # Mei: repository rules
 
 - Anvil plugin that lets EU4 show, wrap, search and type Chinese, Japanese and Korean text. It
-  translates nothing. It is a port of EU4 Unicode Patch by VulonLok (MIT): keep the notice.
+  translates nothing. It uses EU4 Unicode Patch's code by VulonLok (MIT): keep the notice.
 - [CONTRIBUTING.md](CONTRIBUTING.md) lists the title types, the required checks and
   `symbols.toml` with its lock. Run the build and `ctest` before finishing a change; CI runs them.
 - A change to the Workshop description changes all three languages, and the Chinese ones reach

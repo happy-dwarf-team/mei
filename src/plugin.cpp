@@ -1,5 +1,5 @@
-// Mei: a port of EU4 Unicode Patch by VulonLok (MIT) to Anvil, one
-// feature at a time (README.md). The text logic is the original's, built from
+// Mei: builds on EU4 Unicode Patch by VulonLok (MIT), one feature at a time
+// (README.md). The text logic is the original's, built from
 // the upstream/ submodule; this file only puts it on Anvil's changes instead of
 // MinHook, MASM stubs and page protection.
 //

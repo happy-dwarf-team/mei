@@ -83,21 +83,24 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 
 `upstream/` is pinned to `d237415` (v0.1.16, 3.11.2026). [CONTRIBUTING.md](CONTRIBUTING.md)
-has the symbols and the pin, [docs/port.md](docs/port.md) how the port works and the `mei.text`
+has the symbols and the pin, [docs/port.md](docs/port.md) how Mei works and the `mei.text`
 service for plugin authors, [docs/testing.md](docs/testing.md) every test, and
 [docs/workshop.md](docs/workshop.md) the Workshop publishing.
 
 ## Thanks
 
-Mei is a port of [EU4 Unicode Patch](https://github.com/YozoraTempest/EU4-Unicode-Patch) by
-VulonLok, so that Chinese, Japanese and Korean players no longer choose between their text
-patch and Anvil ([anvil#104](https://github.com/happy-dwarf-team/anvil/issues/104)). Its text
-logic is the original's, built from the pinned `upstream/` submodule. 銘 (*mei*) is the
+Mei uses the text, search and input code of
+[EU4 Unicode Patch](https://github.com/YozoraTempest/EU4-Unicode-Patch) by VulonLok (MIT), with
+our thanks. Its text, search, pinyin, input and editor, font and layout code is built from the
+pinned `upstream/` submodule; Mei's own part is the Anvil plugin around it: the hooks, the
+settings, the `mei.text` service and the GOG builds. Mei exists so that Chinese, Japanese and
+Korean players no longer choose between their text patch and Anvil
+([anvil#104](https://github.com/happy-dwarf-team/anvil/issues/104)). 銘 (*mei*) is the
 signature a swordsmith cuts into a blade, and "inscription" in all three languages.
 
 ## Licence
 
-MIT (`LICENSE`), the original's copyright notice and this port's. The original is MIT
-© 2026 VulonLok, which allows this port with the notice kept. Its parts that the port
+MIT (`LICENSE`), the original's copyright notice and Mei's. The original is MIT
+© 2026 VulonLok, which allows this use with the notice kept. Its parts that Mei
 builds: utfcpp (BSL-1.0) and phrase-pinyin-data (MIT), both through `upstream/`.
 MinHook, the MASM stubs and the proxy loader are not used.

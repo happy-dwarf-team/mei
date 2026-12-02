@@ -1,4 +1,4 @@
-// What the port relies on when it removes the game's own lower-casing and
+// What Mei relies on when it removes the game's own lower-casing and
 // accent stripping from the search paths (the 19 search_*_call patches): the
 // matching in the original's search code must still find vanilla names the way
 // the game did, and the Chinese and pinyin forms of its README.
