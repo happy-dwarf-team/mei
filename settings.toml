@@ -5,7 +5,7 @@
 [setting.search]
 type = "bool"
 # On with the localisation import: the game's own lower-casing and accent stripping
-# break UTF-8 names (docs/testing.md "In-game test of the localisation import").
+# break UTF-8 names (docs/testing.md "Localisation import").
 default = true
 label = "Chinese and pinyin search"
 description = "The diplomacy country list and the province finder also match Chinese characters, full pinyin, initials and mixed input."
@@ -23,7 +23,7 @@ restart = true
 [setting.utf8_scripts]
 type = "bool"
 # Needs utf8_localization, whose text blocks draw these names. Only the text of
-# names changes (docs/port.md "Script and save lexer").
+# names changes (docs/how-it-works.md "How scripts and saves keep EU4DLL names").
 default = true
 label = "UTF-8 in scripts and saves"
 description = "Script files and saves may be in UTF-8, with or without a signature, and EU4DLL escapes in them become UTF-8, so names from a supplementary translation mod show as they read. Saves written with it keep those names in UTF-8."
@@ -40,7 +40,7 @@ restart = true
 [setting.utf8_input]
 type = "bool"
 # On: typing is part of what Mei is for. The IME's candidate window is not
-# checked (docs/testing.md "State").
+# checked (docs/testing.md "All tests").
 default = true
 label = "UTF-8 text input"
 description = "Typed and IME-committed text reaches text fields as UTF-8, so Chinese, Japanese and Korean can be typed. Keys, the mouse, selections, undo and paste step by character."
@@ -48,7 +48,7 @@ restart = true
 
 [setting.utf8_save_names]
 type = "bool"
-# Needs utf8_localization: the names are UTF-8 only with it (docs/limitations.md).
+# Needs utf8_localization: the names are UTF-8 only with it.
 default = true
 label = "UTF-8 save names"
 description = "Saves keep the country's name and the name you type as they read, such as 奥斯曼1444_11_11.eu4, instead of Latin letters, so two countries no longer get the same file name. A game with EU4DLL shows such names garbled."
