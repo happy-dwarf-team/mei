@@ -22,6 +22,9 @@ from the pinned `upstream/` submodule instead of copying it. Upstream's own repo
 (an Anvil target next to its proxy) stays the preferred long-term home; that needs the
 author's agreement.
 
+Of the original, Mei builds the text, search, pinyin, input and editor, font and layout code. It does
+not use its MinHook, MASM stubs or proxy loader: Anvil's hooks and loader take their place.
+
 ## What it does so far
 
 Ten features of the original.
