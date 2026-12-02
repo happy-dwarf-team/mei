@@ -49,40 +49,21 @@ list, and every player who uses the list gets the prompt for it. So:
 
 ### Client mode for the Chinese texts
 
-When `workshop.toml` sets `client_content = false`
-([paradox-workshop-publish#80](https://github.com/happy-dwarf-team/paradox-workshop-publish/issues/80)),
-`pdx-ws publish --mode client` sends only the titles, descriptions, tags and
-preview, whatever `workshop/` holds. Until then, a client-mode publish also
-uploads the local `workshop/` folder as the item's content: a stale
-`workshop/anvil/mei/` (a git-ignored folder an older build left there) would
-replace the release's plugin on Steam. So, until then, publish the Chinese texts
-only from a clean checkout of `main`, with `anvil/mei/` and `gfx/fonts/mei/`
-unpacked from the latest release's attested zips, exactly as the workflow does:
+`workshop.toml` sets `client_content = false`, so `pdx-ws publish --mode client`
+sends only the titles, descriptions, tags and preview, never the content, whatever
+the local `workshop/` folder holds (a stale git-ignored `workshop/anvil/mei/` stays
+on the PC). It needs pdx-ws 1.1.0 or newer; an older one refuses the key. From an
+up-to-date `main`, on a PC with Steam signed in as the item's owner:
 
 ```powershell
 git switch main
 git pull --ff-only
-git status --short   # must print nothing
-$version = (Select-String -Path workshop/descriptor.mod -Pattern '^version="([^"]+)"').Matches[0].Groups[1].Value
-$tag = "v$version"   # the latest release; a newer draft is not published yet
-$dir = Join-Path $env:TEMP "mei-$tag"
-Remove-Item $dir, workshop/anvil, workshop/gfx -Recurse -Force -ErrorAction Ignore
-gh release download $tag -R happy-dwarf-team/mei --pattern mei-windows-x64.zip --pattern mei-fonts.zip --dir $dir
-foreach ($zip in "mei-windows-x64.zip", "mei-fonts.zip") {
-    gh attestation verify "$dir/$zip" --repo happy-dwarf-team/mei --signer-workflow happy-dwarf-team/mei/.github/workflows/release.yml
-    if ($LASTEXITCODE) { throw "${zip}: attestation not verified" }
-}
-Expand-Archive "$dir/mei-windows-x64.zip" "$dir/package"
-New-Item -ItemType Directory workshop/anvil, workshop/gfx/fonts/mei -Force | Out-Null
-Move-Item "$dir/package/mei" workshop/anvil/mei
-Expand-Archive "$dir/mei-fonts.zip" workshop/gfx/fonts/mei
 pdx-ws plan
 pdx-ws publish --mode client
 ```
 
-Check in `pdx-ws plan` that the version is the release's and that the files are
-`anvil/mei/` and `gfx/fonts/mei/` and nothing else beside the descriptor and the
-thumbnail.
+Steam keeps the item's files, its *Updated* date and its change notes; only the
+texts change.
 
 ## What publishing needs
 
