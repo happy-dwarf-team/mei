@@ -37,3 +37,25 @@ work and run Anvil's `tools/symbols-to-digest.py` before you commit. Name the ga
 fields by their address and what they do, unless eu4.exe itself shows the name (its RTTI or its own log and
 assert texts). Our own symbol keys, addresses, offsets and signatures are fine. In Mei, `tools/gen-symbols.py`
 writes the digests itself: change the generator, not `symbols.toml`.
+
+## Symbols and the upstream pin
+
+Regenerate the symbols after moving `upstream/` to another commit. The generator reads each
+symbol's bytes from the game and writes only their digest (`sha256` and `size`), so the file
+holds no code of eu4.exe:
+
+```
+python -I tools/gen-symbols.py "<EU4 Steam>/eu4.exe" upstream --build "<EU4 GOG 1.37.5.2>/eu4.exe" tools/gog-1.37.5.2.json --build "<EU4 GOG 1.37.5.0>/eu4.exe" tools/gog-1.37.5.0.json > symbols.toml
+build/_deps/anvil_sdk-src/bin/anvil.exe check . --exe "<EU4 Steam>/eu4.exe"
+build/_deps/anvil_sdk-src/bin/anvil.exe check . --exe "<EU4 GOG 1.37.5.2>/eu4.exe"
+build/_deps/anvil_sdk-src/bin/anvil.exe check . --exe "<EU4 GOG 1.37.5.0>/eu4.exe"
+```
+
+For a new game build, `anvil port symbols.toml --from <old eu4.exe> --to <new eu4.exe> --build <id> --format json > tools/<id>.json`
+gives the map. Add the symbols the report leaves by hand to its `symbols`, each with its address
+or `null`, and add one more `--build "<new eu4.exe>" tools/<id>.json`, after the GOG one.
+`check` needs an SDK whose Anvil knows the build.
+
+`upstream/` is pinned to `d237415` (v0.1.16, 3.11.2026). It moves to the original's latest
+release at each release of Mei, after a review of its changelog, not at each release of the
+original.
