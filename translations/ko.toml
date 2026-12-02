@@ -4,7 +4,7 @@
 status = "draft"            # "checked" once a native speaker checked it
 
 [text]
-"Chinese, Japanese and Korean text for a translation mod: UTF-8 and EU4DLL encodings, fonts, line breaks, pinyin search and typing. A port of EU4 Unicode Patch by VulonLok." = "번역 모드를 위한 중국어, 일본어, 한국어 텍스트 지원: UTF-8과 EU4DLL 인코딩, 글꼴, 줄 바꿈, 병음 검색, 입력. VulonLok의 EU4 Unicode Patch를 이식했습니다."
+"Chinese, Japanese and Korean text for a translation mod: UTF-8 and EU4DLL encodings, fonts, line breaks, pinyin search and typing." = "번역 모드를 위한 중국어, 일본어, 한국어 텍스트 지원: UTF-8과 EU4DLL 인코딩, 글꼴, 줄 바꿈, 병음 검색, 입력."
 "Chinese and pinyin search" = "중국어와 병음 검색"
 "The diplomacy country list and the province finder also match Chinese characters, full pinyin, initials and mixed input." = "외교 화면의 국가 목록과 프로빈스 찾기에서 한자, 전체 병음, 머리글자, 섞어 쓴 입력도 찾습니다."
 "UTF-8 localisation" = "UTF-8 현지화"

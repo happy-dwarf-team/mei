@@ -1,4 +1,4 @@
-# How the port works
+# How Mei works
 
 For developers. What Mei gives a player is in the [README](../README.md); the state of each
 feature and the in-game tests are in [testing.md](testing.md).
@@ -9,7 +9,7 @@ Not a standard plugin in the Anvil repository. Anvil's design §4 keeps in the c
 what must work before any plugin loads or needs a view across all plugins, and keeps
 game knowledge that only some plugins need (GUI, text) in those plugins. Standard plugins
 are the few that every plugin may build on (`anvil-game`, `anvil-overlay`) or that every
-player benefits from (`anvil-log-throttle`). This port is none of those:
+player benefits from (`anvil-log-throttle`). Mei is none of those:
 
 - it changes how every text of the game is laid out, drawn and typed, which only players
   who read or write CJK (or other non-Latin) text need;
