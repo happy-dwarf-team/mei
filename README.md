@@ -487,7 +487,9 @@ attestation. The descriptions are `workshop/description.md` (English),
 `description.schinese.md` and `description.tchinese.md`, with the Chinese titles in
 `workshop.toml`. Steam takes the Chinese titles and descriptions only from client mode
 (`pdx-ws publish --mode client` on a PC with Steam signed in as the item's owner); CI's
-steamcmd publish keeps them as they are.
+steamcmd publish keeps them as they are. The item's content comes only from a release,
+through that workflow; [docs/workshop.md](docs/workshop.md) says how to publish the
+Chinese texts without replacing it.
 
 ## Licence
 
