@@ -19,6 +19,15 @@ Titles follow [Conventional Commits](https://www.conventionalcommits.org/):
 Before 1.0.0 a breaking change (`feat!:` with a `BREAKING CHANGE:` paragraph) bumps the
 minor version.
 
+Before it attests the zips, the release workflow stops, leaving the draft release
+unpublished, when release-please released another commit than the one the run started
+from (two pushes close together), and when `mei-windows-x64.zip`'s `plugin.toml` has
+another `id`, `version` or `repository` than its folder, the tag and this repository:
+Anvil's team's list could not list such a release. Releases are immutable (a repository
+setting): once published, a release's assets and tag cannot change, so a broken release
+is fixed by a new version. The Workshop item gets its content only from a release
+([docs/workshop.md](docs/workshop.md)).
+
 When you change `symbols.toml`, run the `-check` target with `EU4_EXE` set and commit
 the new `symbols.lock` in the same pull request; CI fails on a stale lock.
 
