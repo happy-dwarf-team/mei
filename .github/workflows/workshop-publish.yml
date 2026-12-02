@@ -9,7 +9,7 @@ name: workshop-publish
 # Workshop and GitHub serve the same build. The release notes become the Workshop
 # change note, and workshop/description.md the item's description. The Chinese titles
 # and descriptions (workshop.toml) need client mode, which this steamcmd run cannot
-# use: it keeps the ones on Steam (README, "Steam Workshop").
+# use: it keeps the ones on Steam (docs/workshop.md).
 #
 # Run by hand (workflow_dispatch, from main only), it publishes the given release
 # again with main's workshop/ folder: the way to update the Workshop page between
