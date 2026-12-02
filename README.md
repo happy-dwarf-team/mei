@@ -23,7 +23,7 @@ Paradox Interactive.
 
 ## Translation mods
 
-Tested in the game with Mei's default settings ([the test](docs/testing.md#in-game-test-with-translation-mods)):
+Tested in the game with Mei's default settings ([the test](docs/testing.md#translation-mods)):
 
 | Translation mod | Language |
 | --- | --- |
@@ -54,11 +54,11 @@ There is no Japanese translation for 1.37 on the Workshop; Mei's Japanese test t
    reads fonts only from a mod). Without them, a translation mod's own fonts still work.
 
 Nothing needs configuring. The settings are in Mei's panel in the Anvil overlay
-([docs/settings.md](docs/settings.md)).
+([settings](https://anvil.happydwarf.dev/plugins/mei/#settings)).
 
 ## Limitations
 
-Details in [docs/limitations.md](docs/limitations.md).
+Details on the [plugin's page](https://anvil.happydwarf.dev/plugins/mei/#limitations).
 
 - Saves made with Mei show garbled names in a game without Mei or with EU4DLL.
 - A multiplayer group switches to Mei together; multiplayer was not tested.
@@ -83,14 +83,14 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 
 `upstream/` is pinned to `d237415` (v0.1.16, 3.11.2026). [CONTRIBUTING.md](CONTRIBUTING.md)
-has the symbols and the pin, [docs/port.md](docs/port.md) how Mei works and the `mei.text`
+has the symbols and the pin, [docs/how-it-works.md](docs/how-it-works.md) how Mei works and the `mei.text`
 service for plugin authors, [docs/testing.md](docs/testing.md) every test, and
 [docs/workshop.md](docs/workshop.md) the Workshop publishing.
 
 ## Thanks
 
 - **VulonLok** for [EU4 Unicode Patch](https://github.com/YozoraTempest/EU4-Unicode-Patch) (MIT):
-  Mei's text, search and input code comes from it ([how Mei works](docs/port.md)).
+  Mei's text, search and input code comes from it ([how Mei works](docs/how-it-works.md)).
 
 *銘* (*mei*) is the signature a swordsmith cuts into a blade.
 
