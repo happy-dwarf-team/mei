@@ -41,7 +41,7 @@ LPARAM without_result(LPARAM flags) noexcept;
 struct ImePlace {
     POINT composition;
     POINT candidate;
-    RECT line;  // the caret's line, which the candidate window keeps clear of
+    RECT line;  // the caret's line across the window, which the candidate window keeps clear of
     bool operator==(const ImePlace& other) const noexcept;
 };
 

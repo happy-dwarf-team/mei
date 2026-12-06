@@ -55,7 +55,7 @@ int ime_window_tests() {
     if (place) {
         check(place->composition.x == 224 && place->composition.y == 203, "composition at the caret");
         check(place->candidate.x == 224 && place->candidate.y == 219, "candidates below the caret's line");
-        check(place->line.left == 224 && place->line.top == 203 && place->line.bottom == 219,
+        check(place->line.left == 0 && place->line.right == 1920 && place->line.top == 203 && place->line.bottom == 219,
               "the line the candidate window must not cover");
         check(*place == *unicode_patch::ime_place(224.9f, 203.0f, 16, 1920, 1080), "the same pixel is the same place");
         check(!(*place == *unicode_patch::ime_place(230.0f, 203.0f, 16, 1920, 1080)), "a moved caret is a new place");

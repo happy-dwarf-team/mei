@@ -48,7 +48,8 @@ std::optional<ImePlace> ime_place(float x, float y, int line_height, int width, 
     ImePlace place{};
     place.composition = {left, top};
     place.candidate = {left, bottom};
-    place.line = {left, top, left + 1, bottom};
+    // The whole row across the window: the candidate window can go above or below the line, never beside the caret on it.
+    place.line = {0, top, static_cast<LONG>(width), bottom};
     return place;
 }
 
