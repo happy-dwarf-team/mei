@@ -35,6 +35,7 @@ int achievements_tests();  // achievements_tests.cpp: its failures
 int name_order_tests();    // name_order_tests.cpp: its failures
 int text_pixels_tests();    // text_pixels_tests.cpp: its failures
 int map_field_tests();      // map_field_tests.cpp: its failures
+int ime_window_tests();     // ime_window_tests.cpp: its failures
 
 int main() {
     using eu4unicode::display_search_contains;
@@ -196,6 +197,7 @@ int main() {
     g_failures += achievements_tests();
     g_failures += text_pixels_tests();
     g_failures += map_field_tests();
+    g_failures += ime_window_tests();
     std::printf("%s\n", g_failures == 0 ? "ok" : "failed");
     return g_failures == 0 ? 0 : 1;
 }
