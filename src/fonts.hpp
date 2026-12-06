@@ -1,7 +1,9 @@
 // Mei's bundled fonts (fonts/README.md): the game's own fonts have no glyph above
-// U+00FF, so where the game would load one of them, the font loader takes Mei's atlas
-// of the same size instead. A font that a mod supplies (an EU4DLL translation pack's)
-// stays, as in the original (plugin.cpp load_font_atlas).
+// U+00FF, so where the game would load one of them while a Chinese, Japanese or Korean
+// translation is in use (localisation.hpp, cjk_translation), the font loader takes Mei's
+// atlas of the same size instead. Without one the game keeps its own fonts, so English,
+// French, German and Spanish look as without Mei. A font that a mod supplies (an EU4DLL
+// translation pack's) stays, as in the original (plugin.cpp load_font_atlas).
 #pragma once
 
 #include <anvil/anvil.hpp>

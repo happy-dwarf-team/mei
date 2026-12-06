@@ -115,6 +115,9 @@ int localisation_tests() {
           "rejections are logged up to the limit, then counted");
     const auto counts = unicode_patch::localisation_counts();
     check(counts.values == 37 && counts.rejected == 32 && counts.escaped == 1, "values and rejections are counted");
+    // 法兰西, the 𠮷 line and the decoded 中: Östergötland and Moskva are not CJK.
+    check(counts.cjk == 3, "values with CJK characters are counted, decoded escapes too");
+    check(!unicode_patch::cjk_translation(), "three values are not a translation: the game keeps its fonts");
     check(unicode_patch::localisation_summary().find("5 values kept in UTF-8") != std::string::npos,
           "the summary counts the stored values");
 
@@ -155,6 +158,21 @@ int localisation_tests() {
     check(unicode_patch::localisation_counts().rejected == 32, "a token's rejection is not a value's");
     check(unicode_patch::localisation_summary().find("5 values kept in UTF-8") != std::string::npos,
           "and keeps the stored values' count");
+
+    // Which characters make a value CJK, for the choice of fonts.
+    using unicode_patch::has_cjk;
+    check(has_cjk(utf8(u8"法兰西")) && has_cjk(utf8(u8"ひらがな")) && has_cjk(utf8(u8"カタカナ")) &&
+              has_cjk(utf8(u8"한국어")) && has_cjk(utf8(u8"「")) && has_cjk(utf8(u8"ａ")) && has_cjk(utf8(u8"𠮷")),
+          "Han, kana, Hangul, CJK punctuation, full-width forms and Han beyond the BMP");
+    check(!has_cjk(utf8(u8"Östergötland")) && !has_cjk(utf8(u8"€ŠŸœ")) && !has_cjk(utf8(u8"Москва")) &&
+              !has_cjk(utf8(u8"Ἀθῆναι")) && !has_cjk(utf8(u8"Łódź – „x”")) && !has_cjk(""),
+          "Latin with accents, Windows-1252, Cyrillic, Greek and punctuation are not");
+    check(!has_cjk("\xE6\xB3") && !has_cjk("\xFF\xFE"), "a cut or invalid sequence is not");
+    check(has_cjk(utf8(u8"English text with one 字 in it")), "one character anywhere is enough for the value");
+    for (std::uint64_t i = 3; i < unicode_patch::kCjkTranslationValues; ++i) import("CJK", france);
+    check(unicode_patch::cjk_translation(), "a hundred values are a translation: Mei's fonts");
+    check(unicode_patch::localisation_summary().find("100 with Chinese, Japanese or Korean") != std::string::npos,
+          "the summary counts them");
 
     return g_failures;
 }

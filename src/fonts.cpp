@@ -12,6 +12,7 @@
 #include "symbols.gen.hpp"
 
 #include "engine_string.hpp"
+#include "localisation.hpp"
 
 namespace unicode_patch {
 namespace {
@@ -34,7 +35,7 @@ sym::Types::resolve_resource::Pointer g_resolve = nullptr;
 sym::Types::assign_editor_prefix::Pointer g_assign = nullptr;
 std::filesystem::path g_game_dir;
 
-std::atomic<std::uint32_t> g_replaced{0}, g_kept{0}, g_unavailable{0};
+std::atomic<std::uint32_t> g_replaced{0}, g_kept{0}, g_unavailable{0}, g_vanilla{0}, g_before_localisation{0};
 
 std::filesystem::path utf8_path(std::string_view text) {
     return std::filesystem::path(std::u8string(text.begin(), text.end()));
@@ -65,6 +66,13 @@ void redirect(eu4unicode::EngineString* path) {
     if (atlas.empty()) return;
     if (!game_font(requested)) {
         ++g_kept;
+        return;
+    }
+    // Without a Chinese, Japanese or Korean translation the game draws its own text in its
+    // own fonts, exactly as without Mei (English, French, German and Spanish).
+    if (!cjk_translation()) {
+        ++g_vanilla;
+        if (!localisation_counts().values) ++g_before_localisation;
         return;
     }
     const std::string replacement = std::string(kMei) + std::string(atlas);
@@ -102,8 +110,14 @@ std::size_t load_font_redirect(anvil::Host& host) {
 }
 
 std::string font_redirect_summary() {
-    return std::format("Mei's fonts: {} font paths replaced, {} of mods kept{}", g_replaced.load(), g_kept.load(),
-                       g_unavailable ? std::format(", {} not replaced (no atlases)", g_unavailable.load()) : "");
+    const auto cjk = localisation_counts().cjk;
+    return std::format("Mei's fonts: {} font paths replaced, {} of mods kept, {} of the game kept ({}){}{}", g_replaced.load(),
+                       g_kept.load(), g_vanilla.load(),
+                       cjk_translation() ? std::format("a CJK translation: {} values", cjk)
+                                         : std::format("no CJK translation: {} values with CJK characters", cjk),
+                       g_unavailable ? std::format(", {} not replaced (no atlases)", g_unavailable.load()) : "",
+                       g_before_localisation ? std::format(", {} asked for before the localisation", g_before_localisation.load())
+                                             : "");
 }
 
 }  // namespace unicode_patch

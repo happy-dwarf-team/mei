@@ -60,6 +60,9 @@ Yes, 1.37.5.2 and 1.37.5.0: GOG has no Workshop, so install it from the **Catalo
 ### I play on Linux. Can I use it?
 Not tested: Anvil runs under Proton on desktop Linux in a team member's tests, but nobody has tried Mei there yet, nor the Steam Deck. Force Proton, install Anvil from its zip and add one launch option ([the steps](https://anvil.happydwarf.dev/docs/install/#on-linux-with-proton)).
 
+### My group plays in English. Does Mei change how the game looks?
+No. Without a Chinese, Japanese or Korean translation mod the game keeps its own fonts, so an English, French, German or Spanish game looks exactly as without Mei. Mei's fonts come in only with such a translation.
+
 ### Why "Mei"?
 銘 (*mei*) is the signature a Japanese swordsmith cuts into a blade, and in Chinese (铭, *míng*) and Korean (명, *myeong*) it means "inscription": one character for the three languages Mei serves.
 

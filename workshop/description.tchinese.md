@@ -60,6 +60,9 @@ Mei 是在遊戲內執行的真正程式，不只是一堆文字檔。Anvil 確�
 ### 我在 Linux 上玩，可以用嗎？
 大概可以，需透過 Proton：Anvil 已在桌面版 Linux 上執行，但 Mei 及其中文文字尚未在 Proton 下測試，Steam Deck 也未測試。請為 EU4 強制使用 Proton，用壓縮檔安裝 Anvil，並加入啟動選項 `WINEDLLOVERRIDES="version=n,b" %command%`（[步驟](https://anvil.happydwarf.dev/docs/install/#on-linux-with-proton)）。工作坊的外掛在那裡同樣可用：請在 Anvil 面板中核准它們。
 
+### 連線的朋友用英文玩，Mei 會改變遊戲的外觀嗎？
+不會。沒有中文、日文或韓文翻譯模組時，遊戲保留內建字型，英文、法文、德文或西班牙文的遊戲看起來與不裝 Mei 時完全一樣。只有使用這類翻譯時才會換用 Mei 的字型。
+
 ### 為什麼叫「Mei」？
 銘（日文讀作 *mei*）是日本刀匠刻在刀上的署名，在中文（*míng*）和韓文（명，*myeong*）裡意思是「銘文」：Mei 服務的三種語言共用這一個字。
 
