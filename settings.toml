@@ -31,10 +31,11 @@ restart = true
 
 [setting.bundled_fonts]
 type = "bool"
-# Needs utf8_localization, which loads the fonts' glyphs above U+00FF.
+# Needs utf8_localization, which loads the fonts' glyphs above U+00FF. Only with a
+# CJK translation (src/localisation.hpp, cjk_translation).
 default = true
 label = "Mei's fonts"
-description = "Where the game would use one of its own fonts, which have no Chinese, Japanese or Korean letters, it uses Mei's (Source Han Sans) instead. Fonts that a translation mod brings with such letters stay."
+description = "With a Chinese, Japanese or Korean translation, where the game would use one of its own fonts, which have no such letters, it uses Mei's (Source Han Sans) instead. Without one the game keeps its own fonts. Fonts that a translation mod brings stay."
 restart = true
 
 [setting.utf8_input]

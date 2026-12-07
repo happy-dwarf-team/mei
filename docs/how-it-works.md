@@ -180,6 +180,13 @@ Which font is used:
   Source Han Sans (about 13,000 characters; [`fonts/README.md`](../fonts/README.md)). The hook on the
   font loader's entry (`load_font_atlas`, `src/fonts.cpp`) puts its path in place, as the original
   does with its own atlases (`bundled_fonts`).
+- Only with a Chinese, Japanese or Korean translation: the localisation import counts the values it
+  stores with Han, kana, bopomofo or Hangul (escaped ones after decoding), and from 100 of them
+  (`cjk_translation`, `src/localisation.hpp`) the game's fonts give way. The game itself has none
+  and a translation mod hundreds of thousands, so in English, French, German and Spanish the game
+  keeps its own fonts and looks as without Mei; the original replaces them in every language. The
+  game reads its localisation before it loads its fonts, and the log's font line says how many
+  values decided it.
 - The original's `fontpack` tool (built here) and `tools/make-font-mod.py` make a test mod's fonts
   from the system's fonts.
 

@@ -15,7 +15,14 @@ namespace {
 
 ParseYaml g_parse_yaml = nullptr;
 ImportWarning g_warn = nullptr;
-std::atomic<std::uint64_t> g_values{0}, g_signed_files{0}, g_logged{0}, g_rejected_values{0};
+RegisterText g_register = nullptr;
+std::atomic<std::uint64_t> g_values{0}, g_signed_files{0}, g_logged{0}, g_rejected_values{0}, g_cjk{0};
+
+// Every value the import stores, in UTF-8: counted when it has CJK characters.
+void register_counted(void* collection, const char* key, const char* value, int line, int version, bool replace) {
+    if (value && has_cjk(value)) g_cjk.fetch_add(1, std::memory_order_relaxed);
+    g_register(collection, key, value, line, version, replace);
+}
 
 // The original's message (plugin.cpp, legacy_import_error), logged up to kLoggedRejections times.
 // The original counts every rejection in one counter; a localisation value's source is
@@ -35,7 +42,8 @@ void rejected(std::string_view source, int line, std::string_view key, std::size
 }  // namespace
 
 void set_localisation_natives(RegisterText register_text, ParseYaml parse_yaml, ImportWarning warn) {
-    eu4unicode::register_imported_text = register_text;
+    g_register = register_text;
+    eu4unicode::register_imported_text = register_counted;
     eu4unicode::legacy_import_diagnostic = rejected;
     g_parse_yaml = parse_yaml;
     g_warn = warn;
@@ -71,14 +79,40 @@ void parse_localisation_file(void* file, const void* input, const char* name, vo
 LocalisationCounts localisation_counts() noexcept {
     const auto legacy = eu4unicode::legacy_import_counts();
     return {g_values.load(std::memory_order_relaxed), legacy.localization,
-            g_rejected_values.load(std::memory_order_relaxed), g_signed_files.load(std::memory_order_relaxed)};
+            g_rejected_values.load(std::memory_order_relaxed), g_signed_files.load(std::memory_order_relaxed),
+            g_cjk.load(std::memory_order_relaxed)};
 }
+
+bool has_cjk(std::string_view utf8) noexcept {
+    for (std::size_t i = 0; i < utf8.size();) {
+        const auto lead = static_cast<unsigned char>(utf8[i]);
+        std::size_t length = lead < 0x80 ? 1 : lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+        if (length == 1 || i + length > utf8.size()) {
+            ++i;
+            continue;
+        }
+        char32_t code = lead & (0x7F >> length);
+        for (std::size_t k = 1; k < length; ++k) code = (code << 6) | (static_cast<unsigned char>(utf8[i + k]) & 0x3F);
+        if ((code >= 0x1100 && code <= 0x11FF) ||  // Hangul jamo
+            (code >= 0x2E80 && code <= 0x9FFF) ||  // CJK radicals, symbols and punctuation, kana, bopomofo, Han
+            (code >= 0xA960 && code <= 0xA97F) ||  // Hangul jamo extended A
+            (code >= 0xAC00 && code <= 0xD7FF) ||  // Hangul syllables, jamo extended B
+            (code >= 0xF900 && code <= 0xFAFF) ||  // CJK compatibility ideographs
+            (code >= 0xFF00 && code <= 0xFFEF) ||  // half-width and full-width forms
+            (code >= 0x20000 && code <= 0x3FFFF))  // Han extensions B and later
+            return true;
+        i += length;
+    }
+    return false;
+}
+
+bool cjk_translation() noexcept { return g_cjk.load(std::memory_order_relaxed) >= kCjkTranslationValues; }
 
 std::string localisation_summary() {
     const auto c = localisation_counts();
-    return std::format("localisation import: {} values kept in UTF-8, {} of them decoded from EU4DLL escapes, {} rejected; "
-                       "{} files without a UTF-8 signature",
-                       c.values - std::min(c.values, c.rejected), c.escaped, c.rejected, c.signed_files);
+    return std::format("localisation import: {} values kept in UTF-8, {} of them decoded from EU4DLL escapes, {} with "
+                       "Chinese, Japanese or Korean, {} rejected; {} files without a UTF-8 signature",
+                       c.values - std::min(c.values, c.rejected), c.escaped, c.cjk, c.rejected, c.signed_files);
 }
 
 bool token_has_legacy_escape(const char* text, std::size_t capacity) noexcept {

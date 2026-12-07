@@ -38,9 +38,22 @@ struct LocalisationCounts {
     std::uint64_t escaped;    // of them, with EU4DLL escapes, decoded
     std::uint64_t rejected;   // of them, not stored (invalid UTF-8 or a bad escape)
     std::uint64_t signed_files;  // files without a UTF-8 signature that got one
+    std::uint64_t cjk;        // values stored with Chinese, Japanese or Korean characters
 };
 LocalisationCounts localisation_counts() noexcept;
 std::string localisation_summary();
+
+// Whether UTF-8 text has a Chinese, Japanese or Korean character: Han (with the CJK
+// symbols, punctuation and full-width forms), kana, bopomofo or Hangul. Greek, Cyrillic
+// and the Latin letters the game's own fonts draw are not.
+bool has_cjk(std::string_view utf8) noexcept;
+
+// From this many values with such characters the localisation is a Chinese, Japanese or
+// Korean translation (a translation mod has hundreds of thousands, the game itself none),
+// and Mei's fonts take the place of the game's (fonts.cpp). Fewer, from a mod's stray
+// line, keep the game's fonts.
+inline constexpr std::uint64_t kCjkTranslationValues = 100;
+bool cjk_translation() noexcept;
 
 // The lexer's token buffer holds an EU4DLL escape marker. The game reads millions
 // of tokens and almost none has one, so this comes before the original's import.

@@ -16,7 +16,9 @@ Paradox Interactive.
   `瓦尔纳战役`, and save names such as `奥斯曼1444_11_11.eu4` instead of `aaa1444_11_11.eu4`.
 - **Lines wrap** where Unicode's rules allow, and map labels read right.
 - **Fonts:** a translation mod's fonts stay; where the game would use its own, Mei's fonts
-  from Source Han Sans (about 13,000 characters) fill in.
+  from Source Han Sans (about 13,000 characters) fill in. Without a Chinese, Japanese or Korean
+  translation the game keeps its own fonts, so English, French, German and Spanish look as
+  without Mei.
 - **Search and typing:** the province finder and the diplomacy list match characters, pinyin
   and initials, and finished IME text reaches text fields.
 - **Steam status:** your Steam friends see the country's name in Chinese (Steam only).
