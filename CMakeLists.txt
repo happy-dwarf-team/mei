@@ -125,10 +125,17 @@ target_compile_features(port_text_drawing PUBLIC cxx_std_20)
 target_link_libraries(port_text_drawing PUBLIC formatted_text)
 target_compile_options(port_text_drawing PRIVATE /W4 /utf-8 /EHsc)
 
+# The glyphs above U+00FF of the game's fonts, one set per font page, shared with port_tests.
+add_library(port_glyph_sets STATIC src/glyph_sets.cpp)
+target_include_directories(port_glyph_sets PUBLIC src)
+target_compile_features(port_glyph_sets PUBLIC cxx_std_20)
+target_link_libraries(port_glyph_sets PUBLIC glyph_registry)
+target_compile_options(port_glyph_sets PRIVATE /W4 /utf-8 /EHsc)
+
 anvil_add_plugin(mei SOURCES src/plugin.cpp src/text_blocks.cpp src/text_input.cpp src/fonts.cpp src/script_lexer.cpp
     src/dates_titles.cpp)
 target_include_directories(mei PRIVATE include)
-target_link_libraries(mei PRIVATE port_search port_localisation port_text_drawing glyph_registry unicode_editor
+target_link_libraries(mei PRIVATE port_search port_localisation port_text_drawing port_glyph_sets unicode_editor
     native_steam_presence native_color_strip port_cjk_format)
 
 # The release package (`cmake --install build --component plugin --prefix dist/package`):
@@ -170,8 +177,9 @@ endforeach()
 # This plugin's own glue: the detours pick the same callers as the original, the
 # localisation import keeps the game's text in UTF-8, and the text blocks decode it.
 add_executable(port_tests tests/port_tests.cpp tests/localisation_tests.cpp tests/text_drawing_tests.cpp
-    tests/cjk_format_tests.cpp tests/settings_notes_tests.cpp)
+    tests/cjk_format_tests.cpp tests/settings_notes_tests.cpp tests/glyph_sets_tests.cpp)
 target_compile_features(port_tests PRIVATE cxx_std_20)
-target_link_libraries(port_tests PRIVATE port_search port_localisation port_text_drawing port_cjk_format)
+target_link_libraries(port_tests PRIVATE port_search port_localisation port_text_drawing port_cjk_format
+    port_glyph_sets)
 target_compile_options(port_tests PRIVATE /W4 /utf-8 /EHsc)
 add_test(NAME port COMMAND port_tests)

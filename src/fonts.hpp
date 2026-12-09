@@ -13,8 +13,10 @@
 
 namespace unicode_patch {
 
-// Hooks the font loader's entry; returns how many changes.
-std::size_t load_font_redirect(anvil::Host& host);
+// Finds the game functions the redirect calls; false when it cannot run.
+bool load_font_redirect(anvil::Host& host);
+// From the font loader's entry (text_blocks.cpp), before the game loads `font`.
+void redirect_font(void* font) noexcept;
 // Which fonts were replaced and which stayed.
 std::string font_redirect_summary();
 
