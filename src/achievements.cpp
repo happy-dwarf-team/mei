@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
 #include <numeric>
 
 namespace unicode_patch {
@@ -90,14 +91,16 @@ std::string pinyin_sort_key(std::string_view text) {
     if (wide_size <= 0) return plain;
     std::wstring wide(static_cast<std::size_t>(wide_size), L'\0');
     MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, plain.data(), size, wide.data(), wide_size);
-    // With LCMAP_SORTKEY the destination is bytes and its size a byte count.
+    // With LCMAP_SORTKEY the destination holds bytes and its size is a byte count: a wide buffer of
+    // at least that many bytes takes them, and the key is copied out of it byte by byte.
     const int needed = LCMapStringEx(L"zh-CN", LCMAP_SORTKEY, wide.data(), wide_size, nullptr, 0, nullptr, nullptr, 0);
     if (needed <= 0) return plain;
-    std::string key(static_cast<std::size_t>(needed), '\0');
-    const int written = LCMapStringEx(L"zh-CN", LCMAP_SORTKEY, wide.data(), wide_size,
-                                      reinterpret_cast<LPWSTR>(key.data()), needed, nullptr, nullptr, 0);
+    std::wstring buffer((static_cast<std::size_t>(needed) + 1) / 2, L'\0');
+    const int written = LCMapStringEx(L"zh-CN", LCMAP_SORTKEY, wide.data(), wide_size, buffer.data(), needed,
+                                      nullptr, nullptr, 0);
     if (written <= 0 || written > needed) return plain;
-    key.resize(static_cast<std::size_t>(written));
+    std::string key(static_cast<std::size_t>(written), '\0');
+    std::memcpy(key.data(), buffer.data(), key.size());
     // The key ends with a zero byte, which only shorter keys would compare by.
     if (!key.empty() && key.back() == '\0') key.pop_back();
     return key;
