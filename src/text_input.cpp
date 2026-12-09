@@ -568,12 +568,21 @@ void vertical(void* widget, bool down, bool extend) {
 }
 
 constexpr std::uint32_t kKeyRight = 0x4000004F, kKeyLeft = 0x40000050, kKeyDown = 0x40000051, kKeyUp = 0x40000052;
+constexpr std::uint32_t kKeyHome = 0x4000004A, kKeyEnd = 0x4000004D;
 constexpr std::uint32_t kCtrl = 1, kShift = 4;
 
 // The original's editor_key without its IME state. A field whose text is not UTF-8
 // throws in native_edit_state and keeps the game's own handling.
 bool key(void* widget, const void* raw) noexcept {
     const auto* event = static_cast<const KeyEvent*>(raw);
+    // The game's plain Home and End call the methods that select to the row's start and
+    // end (slots 0x1D8, 0x1E8), as Shift+Home and Shift+End do; the ones beside them
+    // (0x1E0, 0x1F0) only move the caret and drop the selection. Rows end on whole
+    // characters, so this holds for any text.
+    if (!event->modifiers && (event->key == kKeyHome || event->key == kKeyEnd)) {
+        reinterpret_cast<void (*)(void*)>((*static_cast<void***>(widget))[(event->key == kKeyHome ? 0x1E0 : 0x1F0) / 8])(widget);
+        return true;
+    }
     try {
         if ((event->key == 'a' || event->key == 'A') && event->modifiers == kCtrl) {
             eu4unicode::native_edit_select_all(widget);
