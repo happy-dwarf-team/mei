@@ -41,6 +41,7 @@ that needs the author's agreement.
 | [Font loader](#how-cjk-fonts-load) | with `utf8_localization` | the U+10FFFF limit, the 64 MiB texture limit, 3 blocks, 1 hook, the glyph registry |
 | [Mei's fonts](#how-cjk-fonts-load) | `bundled_fonts`, with `utf8_localization` | the font loader's entry, 5 atlases (`tools/meifonts.cpp`, `tools/build-fonts.ps1`) |
 | [Map labels](#how-map-labels-are-drawn) | with `utf8_localization` | 16 blocks; the game's two ASCII case functions replaced whole (2 hooks) |
+| [Map name size](#how-map-labels-are-drawn) | `map_name_size` other than 100 | 2 blocks |
 | [Text input](#how-typed-text-reaches-a-field) | `utf8_input` | 5 blocks, 17 hooks, the IME patch |
 | [Dates and combat titles](#how-dates-and-combat-titles-are-reordered) | `cjk_dates`, with `utf8_localization` | 6 redirects, 1 hook |
 | [Save names](#how-save-names-keep-their-characters) | `utf8_save_names`, with `utf8_localization` | 7 calls, 1 redirect |
@@ -211,6 +212,13 @@ single glyph takes 1, the curve's end, where the curve may hook back: a one-char
 `map_upright_block` gives a name of one character (the count `map_justify_count` keeps) the
 direction (1, 0), so it stands upright; longer names keep their curve.
 
+`map_name_size` (50 to 150 %, default 100) scales every name on the map, with or without the
+localisation import. Two blocks of Mei's own multiply the scale the game passes to the mesh builder:
+`map_curved_scale_block` `0xFD6A6A` in `0xFD5B70`, after the game fitted a country label to its
+territory and rounded the scale to one of its steps, and `map_straight_scale_block` `0xFD7457` in
+`0xFD7200`. At 100 neither is installed. The mesh grows, not the font: a bitmap glyph above 100 is
+drawn larger and softer, and a name may run past its territory.
+
 The original's whole-label shaping, atlas page tags and kerning above U+00FF are not in Mei. Mei's
 map atlas (for Mapfont and tahoma_60) is black, as the map shader takes the atlas colour.
 
@@ -314,7 +322,8 @@ call and the function are declared absent there.
 - Every address of the original: 91 blocks with their 113 continuations, 57 functions, 29 byte
   patches.
 - The call site of the Rich Presence text.
-- Mei's own block, which the original does not have: `map_upright_block` with its continuation.
+- Mei's own blocks, which the original does not have: `map_upright_block`, `map_curved_scale_block`
+  and `map_straight_scale_block`, with their continuations.
 - The game functions Mei calls (`register_imported_text`, `repeat_text`, `append_text`).
 - The copy buffer of the main text routine and the game's operator new (values of their blocks'
   bytes).

@@ -15,6 +15,7 @@
 #include <windows.h>
 #include <intrin.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <exception>
@@ -178,6 +179,10 @@ struct UnicodePatch : anvil::Plugin {
         if (cfg::search.get()) load_search(host);
         if (cfg::utf8_input.get())
             host.info("UTF-8 text input: {} changes", unicode_patch::load_text_input(host, text_blocks));
+        // Independent of the localisation: the game's own names scale the same way.
+        const auto map_name_size = static_cast<int>(std::clamp<std::int64_t>(cfg::map_name_size.get(), 50, 150));
+        if (unicode_patch::load_map_name_size(host, text_blocks, map_name_size))
+            host.info("map name size {}%: 2 blocks", map_name_size);
         host.info("UTF-8 localisation {}, search {}", cfg::utf8_localization.get() ? "on" : "off",
                   cfg::search.get() ? "on" : "off");
         const unicode_patch::SettingState state{cfg::utf8_localization.get(), cfg::search.get(),

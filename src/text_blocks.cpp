@@ -658,6 +658,23 @@ void map_upright(Cpu& c) noexcept {
     c.rcx = c.rbp + 0x320;
 }
 
+// The map name size setting, as a factor of the game's own scale (Mei's own blocks).
+float g_map_name_scale = 1.0f;
+
+// A country label's scale (xmm12 in 0xFD5B70) once the game fitted it to its territory
+// and rounded it to one of its steps: from here it centres the label and builds its mesh.
+void map_curved_scale(Cpu& c) noexcept {
+    c.xmm[12].f32[0] *= g_map_name_scale;
+    c.rax = at<std::uint64_t>(c.r12 + 0x30);
+    at<std::uint64_t>(c.rdi) = c.rax;
+}
+
+// A straight label's scale in 0xFD7200, which it passes to the mesh builder 0x159DA60.
+void map_straight_scale(Cpu& c) noexcept {
+    load_float(c.xmm[2], c.rax + 0x6B0);
+    c.xmm[2].f32[0] *= g_map_name_scale;
+}
+
 void map_adjust_copy(Cpu& c) noexcept {
     c.rax = c.r13 >= 0x10 ? c.rsi : c.rbp + 0x90;
     const std::uint64_t remaining = at<std::uint64_t>(c.rbp + 0xA0) - c.rbx;
@@ -811,6 +828,14 @@ std::size_t load_map_blocks(anvil::Host& host, std::vector<anvil::Change>& chang
     host.hook(g_upper_text, sym::upper_ascii_text, upper_text);
     host.hook(g_lower_text, sym::lower_ascii_text, lower_text);
     return changes.size() - start + 2;
+}
+
+std::size_t load_map_name_size(anvil::Host& host, std::vector<anvil::Change>& changes, int percent) {
+    if (percent == 100) return 0;
+    g_map_name_scale = static_cast<float>(percent) / 100.0f;
+    changes.push_back(host.replace_block(sym::map_curved_scale_block, map_curved_scale));
+    changes.push_back(host.replace_block(sym::map_straight_scale_block, map_straight_scale));
+    return 2;
 }
 
 std::string font_loader_summary() {
