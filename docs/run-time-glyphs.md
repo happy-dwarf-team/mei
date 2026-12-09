@@ -184,7 +184,7 @@ For pages Mei draws (stage 2), as Harmony does:
   (`0x15978BF`, `0x15978FD`).
 
 These are new addresses: each needs both GOG builds in `tools/gog-*.json`. A mod's bitmap font stays a
-bitmap and stays soft; see the open decision below.
+bitmap and stays soft unless the player turns on the setting of decision 1 below.
 
 ## Stage 4: map names as distance fields (`feat`)
 
@@ -228,14 +228,15 @@ menu.
 - In the game, each stage, under the game lock, with the Simplified Chinese, Traditional Chinese and
   Korean mods: screenshots of a rare character, of Japanese and Traditional shapes, and of UI scale 1.25.
 
-## Open decisions
+## Decisions
 
-1. **Translation mods' fonts drawn from system fonts, as an opt-in.** All three translation mods tested
-   bring their own interface and map fonts, so with the rule "a mod's fonts stay" stages 3 and 4 change
-   nothing for their players: only stage 1's missing glyphs reach them. A setting (off by default) could
-   let Mei draw those fonts too, with stage 2's mechanism, picking the size from the font's name: sharp
-   text at any UI scale and distance-field names for Simplified and Traditional Chinese players, at the
-   cost of the mod's look. Proposed: built in stage 2, off by default.
+1. **Translation mods' fonts drawn from system fonts, as an opt-in.** Decided by the maintainer on
+   9 December 2026: stage 2 adds the setting, off by default; a mod's own fonts stay as they are
+   unless the player turns it on. All three translation mods tested bring their own interface and map
+   fonts, so with the rule "a mod's fonts stay" stages 3 and 4 change nothing for their players: only
+   stage 1's missing glyphs reach them. With the setting on, Mei draws those fonts too, with stage 2's
+   mechanism, picking the size from the font's name: sharp text at any UI scale and distance-field
+   names for Simplified and Traditional Chinese players, at the cost of the mod's look.
 2. **No bundled font file.** Stage 2 relies on the system's fonts. A player could add `.otf` files to
    Mei's data folder for more coverage (Ext B and later); shipping Source Han Sans (16.5 MB) is not
    proposed.
