@@ -66,6 +66,7 @@ public:
     std::string last_face;  // of the last glyph drawn, for the log
     float last_em = 0;
     const char* last_failure = "";
+    std::string upload_failure;  // the step of the last failed upload, for the log
 
     bool draw(std::uint32_t scalar, const GlyphLookup& own, NativeGlyph& record) noexcept override {
         const auto start = std::chrono::steady_clock::now();
@@ -138,7 +139,10 @@ private:
         }
         auto coverage = place_coverage(glyph->coverage, 1, 1, cell->width, cell->height);
         if (!map) apply_tone(coverage, light_tone());
-        if (!upload(*cell, std::move(coverage))) return false;
+        if (!upload(*cell, std::move(coverage))) {
+            last_failure = upload_failure.c_str();
+            return false;
+        }
         record = fit_glyph(glyph->box, cell->x + 1, cell->y + 1, reference_ink ? reference : nullptr, reference_ink,
                            line);
         return true;
@@ -147,9 +151,20 @@ private:
     // The cell on each level of the page: level 0 and, without automatic mips, the levels below
     // as far as the cell keeps whole blocks.
     bool upload(const ShelfPacker::Cell& cell, Coverage coverage) noexcept {
+        upload_failure.clear();
         try {
             IDirect3DDevice9* device = nullptr;
-            if (FAILED(texture->GetDevice(&device)) || !device) return false;
+            const auto failed = [&](const char* step, HRESULT hr, std::uint32_t level) {
+                upload_failure = std::format("{} failed: 0x{:08X} (level {} of {}, cell {}x{} at {},{}, pool {}, "
+                                             "format 0x{:X}, autogen {})",
+                                             step, static_cast<std::uint32_t>(hr), level, levels, cell.width,
+                                             cell.height, cell.x, cell.y, static_cast<int>(pool),
+                                             static_cast<std::uint32_t>(format), autogen);
+            };
+            if (const auto hr = texture->GetDevice(&device); FAILED(hr) || !device) {
+                failed("GetDevice", hr, 0);
+                return false;
+            }
             const auto d3d_format = static_cast<D3DFORMAT>(format);
             const bool block = block_format(format);
             bool ok = true;
@@ -164,7 +179,8 @@ private:
                 std::vector<std::uint8_t> data(pitch * rows);
                 encode_cell(format, coverage, ink, data.data(), pitch);
                 IDirect3DSurface9* target = nullptr;
-                if (FAILED(texture->GetSurfaceLevel(level, &target)) || !target) {
+                if (const auto hr = texture->GetSurfaceLevel(level, &target); FAILED(hr) || !target) {
+                    failed("GetSurfaceLevel", hr, level);
                     ok = false;
                     break;
                 }
@@ -178,24 +194,31 @@ private:
                     const RECT area{static_cast<LONG>(x), static_cast<LONG>(y), static_cast<LONG>(x + w),
                                     static_cast<LONG>(y + h)};
                     D3DLOCKED_RECT locked{};
-                    ok = SUCCEEDED(target->LockRect(&locked, &area, 0));
+                    const auto hr = target->LockRect(&locked, &area, 0);
+                    ok = SUCCEEDED(hr);
+                    if (!ok) failed("LockRect", hr, level);
                     if (ok) {
                         copy(locked);
                         target->UnlockRect();
                     }
                 } else {
                     IDirect3DSurface9* staging = nullptr;
-                    ok = SUCCEEDED(device->CreateOffscreenPlainSurface(w, h, d3d_format, D3DPOOL_SYSTEMMEM, &staging,
-                                                                       nullptr)) &&
-                         staging;
+                    const auto made =
+                        device->CreateOffscreenPlainSurface(w, h, d3d_format, D3DPOOL_SYSTEMMEM, &staging, nullptr);
+                    ok = SUCCEEDED(made) && staging;
+                    if (!ok) failed("CreateOffscreenPlainSurface", made, level);
                     if (ok) {
                         D3DLOCKED_RECT locked{};
-                        ok = SUCCEEDED(staging->LockRect(&locked, nullptr, 0));
+                        const auto locked_hr = staging->LockRect(&locked, nullptr, 0);
+                        ok = SUCCEEDED(locked_hr);
+                        if (!ok) failed("LockRect of the staging surface", locked_hr, level);
                         if (ok) {
                             copy(locked);
                             staging->UnlockRect();
                             const POINT at{static_cast<LONG>(x), static_cast<LONG>(y)};
-                            ok = SUCCEEDED(device->UpdateSurface(staging, nullptr, target, &at));
+                            const auto updated = device->UpdateSurface(staging, nullptr, target, &at);
+                            ok = SUCCEEDED(updated);
+                            if (!ok) failed("UpdateSurface", updated, level);
                         }
                         staging->Release();
                     }
@@ -203,9 +226,11 @@ private:
                 target->Release();
             }
             if (ok && autogen) texture->GenerateMipSubLevels();
+            if (!ok && upload_failure.empty()) upload_failure = "no level written";
             device->Release();
             return ok;
         } catch (...) {
+            upload_failure = "an exception";
             return false;
         }
     }
