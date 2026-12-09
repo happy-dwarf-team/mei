@@ -202,11 +202,19 @@ private:
                         target->UnlockRect();
                     }
                 } else {
+                    // A system-memory texture of one level: an offscreen plain surface refuses DXT3 and DXT5
+                    // (D3DERR_INVALIDCALL on 9 December 2026).
+                    IDirect3DTexture9* staging_texture = nullptr;
                     IDirect3DSurface9* staging = nullptr;
-                    const auto made =
-                        device->CreateOffscreenPlainSurface(w, h, d3d_format, D3DPOOL_SYSTEMMEM, &staging, nullptr);
-                    ok = SUCCEEDED(made) && staging;
-                    if (!ok) failed("CreateOffscreenPlainSurface", made, level);
+                    const auto made = device->CreateTexture(w, h, 1, 0, d3d_format, D3DPOOL_SYSTEMMEM, &staging_texture,
+                                                            nullptr);
+                    ok = SUCCEEDED(made) && staging_texture;
+                    if (!ok) failed("CreateTexture in system memory", made, level);
+                    if (ok) {
+                        const auto got = staging_texture->GetSurfaceLevel(0, &staging);
+                        ok = SUCCEEDED(got) && staging;
+                        if (!ok) failed("GetSurfaceLevel of the system-memory texture", got, level);
+                    }
                     if (ok) {
                         D3DLOCKED_RECT locked{};
                         const auto locked_hr = staging->LockRect(&locked, nullptr, 0);
@@ -222,6 +230,7 @@ private:
                         }
                         staging->Release();
                     }
+                    if (staging_texture) staging_texture->Release();
                 }
                 target->Release();
             }
