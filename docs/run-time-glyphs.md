@@ -104,8 +104,10 @@ Built: the `system_glyphs` setting ([how-it-works.md](how-it-works.md#how-a-miss
   two imports of `eu4.exe` from `d3dx9_43.dll` (`replace_import`, the same on every build):
   - `D3DXCreateTexture`: the height grows by a strip of rows (below), rounded so that a DXT format stays a
     multiple of 4 and each mip level keeps the file's rows;
-  - `D3DXLoadSurfaceFromMemory`: a destination rectangle of the file's size per level, in place of the
-    game's NULL (the whole surface), so the file's pixels are not stretched.
+  - `D3DXLoadSurfaceFromMemory`: each level loads as one copy of the file's rows followed by the strip's
+    zeros, so the file's pixels are not stretched. Built so after the first game test (9 December 2026):
+    with the file loaded into a destination rectangle and the strip cleared by a second load, the game
+    drew none of its text.
 - A page the texture manager already holds (another font with the same file) is not created again and keeps
   its strip.
 - The strip: `max(256, H / 8)` rows for a page of a mod or of Mei, 128 rows for the game's own pages, never
@@ -142,8 +144,9 @@ Built: the `system_glyphs` setting ([how-it-works.md](how-it-works.md#how-a-miss
 - Ink: white on interface pages; on a map page (a line over 48 pixels) the colour of the page's own
   glyphs, read from the file's pixels as they pass `D3DXLoadSurfaceFromMemory`.
 - Upload: the glyph's cell, aligned to 4 pixels, encoded in the page's format (A8R8G8B8, DXT3 or DXT5:
-  a flat colour block and an alpha block) into a SYSTEMMEM surface of the cell's size, then
+  a flat colour block and an alpha block) into a one-level SYSTEMMEM texture of the cell's size, then
   `UpdateSurface` into level 0 of the page; on a page with mips, the levels below too, box-filtered.
+  (An offscreen plain surface, the first choice, refuses DXT3 and DXT5 with `D3DERR_INVALIDCALL`.)
   A page in another format gets no glyphs (`?`, logged once).
 - Threads: text is laid out on the main thread and on the loading screen's; each page has a lock, and the
   game creates its device with `D3DCREATE_MULTITHREADED`. The new glyph is on the page before the draw

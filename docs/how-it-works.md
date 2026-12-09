@@ -220,8 +220,8 @@ text routine asks for it (`system_glyphs`, [run-time-glyphs.md](run-time-glyphs.
 - **Room.** While the font loader's entry runs, Mei replaces two imports of `eu4.exe` from
   `d3dx9_43.dll` (`src/glyph_pages.cpp`): `D3DXCreateTexture` makes the page taller by a strip
   (`max(256, H / 8)` rows, 128 for a page of at most 1024 rows, never past the device's limit or
-  16,384), and `D3DXLoadSurfaceFromMemory` puts each level of the file into the top rows instead of
-  stretching it, and clears the strip. The game reads the page's size from the texture before it lays
+  16,384), and `D3DXLoadSurfaceFromMemory` loads each level as one copy of the file's rows and the
+  strip's zeros, instead of stretching the file. The game reads the page's size from the texture before it lays
   anything out, so its UVs are right from the start.
 - **The glyph.** `glyph()` in `src/text_blocks.cpp`, which every text routine asks, finds the
   character in no set: the page's source draws it with DirectWrite (`src/system_fonts.cpp`) in the
@@ -232,7 +232,8 @@ text routine asks for it (`system_glyphs`, [run-time-glyphs.md](run-time-glyphs.
   own (中, 国, 國, 的, あ, 한 or 가) when it has one, else the font's line height and base.
 - **The pixels.** The coverage (natural symmetric rendering, grayscale antialiasing, EU4 Harmony's
   tone curve on light ink) is packed into the strip and uploaded in the page's format (A8R8G8B8, DXT3
-  or DXT5; `src/glyph_cells.cpp`) with its mips; a map page's ink is the colour of its own glyphs.
+  or DXT5; `src/glyph_cells.cpp`) with its mips, through a one-level system-memory texture and
+  `UpdateSurface`; a map page's ink is the colour of its own glyphs.
   The record joins the page's set, so the glyph is drawn once per page.
 - **What stays.** A font's own glyphs are never redrawn, a Latin letter with a plain form keeps it,
   and a character no installed face has, or that finds the strip full, stays `?`. The log line at
