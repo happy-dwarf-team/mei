@@ -73,7 +73,8 @@ void release_glyph_font(void* const* table) noexcept;
 const NativeGlyph* find_glyph(void* const* table, std::uint32_t scalar) noexcept;
 
 // At the end of the font's load: the page's source of missing glyphs. The first source a page
-// gets stays; the font gets an entry even without glyphs above U+00FF.
+// gets stays (null keeps it); the font gets an entry even without glyphs above U+00FF, so a
+// later font of the page shares the source.
 void attach_glyph_source(void* const* table, std::string_view page, std::shared_ptr<GlyphSource> source) noexcept;
 // After find_glyph found nothing: the glyph the page's source draws, or null (no source, or the
 // source could not draw it; it is not asked again).

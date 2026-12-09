@@ -826,8 +826,8 @@ void load_font(void* font) noexcept {
     if (g_system_glyphs) {
         try {
             const FontLine line{at<std::int32_t>(address + 0x960), at<std::int32_t>(address + 0x964)};
-            if (auto source = end_font_page(engine_text(address + 0xE0), line))
-                attach_glyph_source(table, page_key(address), std::move(source));
+            // A later font of the page (the texture manager had it) shares the first one's source.
+            attach_glyph_source(table, page_key(address), end_font_page(engine_text(address + 0xE0), line));
         } catch (...) {
         }
     }

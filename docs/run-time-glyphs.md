@@ -96,6 +96,8 @@ At the pin (v0.1.16) and at its `main` of 8 December 2026 the original:
 
 ## Stage 1: a missing glyph from a system font (`feat`)
 
+Built: the `system_glyphs` setting ([how-it-works.md](how-it-works.md#how-a-missing-character-is-drawn)).
+
 ### Room on the page
 
 - Mei already hooks the font loader's entry (`load_font_atlas` `0x15953C0`). While it runs, Mei replaces
