@@ -26,7 +26,6 @@ using LoadSurface = HRESULT(IDirect3DSurface9*, const PALETTEENTRY*, const RECT*
                             const PALETTEENTRY*, const RECT*, DWORD, D3DCOLOR);
 anvil::FunctionHook<CreateTexture> g_create_texture;
 anvil::FunctionHook<LoadSurface> g_load_surface;
-constexpr DWORD kFilterNone = 1;  // D3DX_FILTER_NONE
 
 // The ink of a map page whose file has no opaque pixels to read it from: the game's map names'.
 constexpr std::uint32_t kMapInk = 0x100C10;
@@ -36,7 +35,7 @@ constexpr std::int32_t kMapLine = 48;
 constexpr std::uint64_t kLogged = 20;
 
 std::atomic<std::uint64_t> g_pages{0}, g_strip_bytes{0}, g_full{0}, g_draw_us{0};
-std::atomic<std::uint64_t> g_logged_drawn{0}, g_logged_refused{0}, g_other_formats{0};
+std::atomic<std::uint64_t> g_logged_drawn{0}, g_logged_refused{0}, g_logged_loads{0}, g_other_formats{0};
 
 std::string ascii_lower(std::string_view text) {
     std::string lower(text);
@@ -65,6 +64,8 @@ public:
     ShelfPacker packer;
     bool full = false;
     std::string last_face;  // of the last glyph drawn, for the log
+    float last_em = 0;
+    const char* last_failure = "";
 
     bool draw(std::uint32_t scalar, const GlyphLookup& own, NativeGlyph& record) noexcept override {
         const auto start = std::chrono::steady_clock::now();
@@ -79,8 +80,9 @@ public:
                                        scalar_text(scalar), path, last_face, record.width, record.height, record.x,
                                        record.y, record.advance, us.count());
                 else
-                    anvil::Host{}.info("run-time glyph {} on {}: {}", scalar_text(scalar), path,
-                                       full ? "the page's strip is full" : "no system font has it");
+                    anvil::Host{}.info("run-time glyph {} on {} (em {}): {}", scalar_text(scalar), path, last_em,
+                                       full ? "the page's strip is full"
+                                            : (*last_failure ? last_failure : "not uploaded"));
             } catch (...) {
             }
         }
@@ -105,6 +107,8 @@ private:
                 break;
             }
         const float em = fit_em(reference, line, system_face_metrics(language, bold));
+        last_em = em;
+        last_failure = "";
         const InkBox* reference_ink = nullptr;
         if (reference) {
             if (reference_scalar != reference_of || reference_language != language || reference_em != em) {
@@ -117,7 +121,10 @@ private:
             if (reference_box && reference_box->width) reference_ink = &*reference_box;
         }
         auto glyph = draw_system_glyph(scalar, language, em, bold);
-        if (!glyph) return false;
+        if (!glyph) {
+            last_failure = system_glyph_failure();
+            return false;
+        }
         last_face = glyph->face;
         if (!glyph->box.width) {  // no ink: only its advance
             record = fit_glyph(glyph->box, 0, 0, reference_ink ? reference : nullptr, reference_ink, line);
@@ -275,29 +282,19 @@ HRESULT load_surface(IDirect3DSurface9* target, const PALETTEENTRY* target_palet
         if (desc.Width == page.width && desc.Height == page.height && !page.file_ink)
             page.file_ink = ink_of(page.format, static_cast<const std::uint8_t*>(source), source_pitch, file_width,
                                    file_height, kMapInk);
-        const bool block = block_format(page.format);
-        if (!block || file_height % 4 == 0) {
-            const RECT file{0, 0, static_cast<LONG>(file_width), static_cast<LONG>(file_height)};
-            const auto hr = g_load_surface.next(target, target_palette, &file, source, source_format, source_pitch,
-                                                source_palette, source_rect, filter, color_key);
-            // The strip: transparent (a zero block is transparent black in DXT3 and DXT5).
-            const auto strip_rows = desc.Height - file_height;
-            const auto pitch = cell_pitch(page.format, desc.Width);
-            std::vector<std::uint8_t> zeros(pitch * cell_rows(page.format, strip_rows));
-            const RECT strip{0, static_cast<LONG>(file_height), static_cast<LONG>(desc.Width),
-                             static_cast<LONG>(desc.Height)};
-            const RECT zero_rect{0, 0, static_cast<LONG>(desc.Width), static_cast<LONG>(strip_rows)};
-            g_load_surface.next(target, nullptr, &strip, zeros.data(), source_format, static_cast<UINT>(pitch), nullptr,
-                                &zero_rect, kFilterNone, 0);
-            return hr;
-        }
-        // A small level whose rows end inside a block: the file's rows and the strip's zeros in one copy.
+        // The file's rows and the strip's zeros (transparent black, also as DXT3 and DXT5 blocks) in
+        // one load of the whole level, as the game loads it. With the file and the strip loaded
+        // apart, the game drew none of its text (9 December 2026).
         const auto source_rows = cell_rows(page.format, file_height);
         std::vector<std::uint8_t> padded(static_cast<std::size_t>(source_pitch) * cell_rows(page.format, desc.Height));
         std::memcpy(padded.data(), source, static_cast<std::size_t>(source_pitch) * source_rows);
         const RECT whole{0, 0, static_cast<LONG>(file_width), static_cast<LONG>(desc.Height)};
-        return g_load_surface.next(target, target_palette, nullptr, padded.data(), source_format, source_pitch,
-                                   source_palette, &whole, filter, color_key);
+        const auto hr = g_load_surface.next(target, target_palette, nullptr, padded.data(), source_format,
+                                            source_pitch, source_palette, &whole, filter, color_key);
+        if (FAILED(hr) && g_logged_loads.fetch_add(1, std::memory_order_relaxed) < kLogged)
+            anvil::Host{}.info("glyph page level {}x{} ({}x{} from the file) did not load: 0x{:08X}", desc.Width,
+                               desc.Height, file_width, file_height, static_cast<std::uint32_t>(hr));
+        return hr;
     } catch (...) {
         return pass();
     }

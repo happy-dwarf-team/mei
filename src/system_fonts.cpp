@@ -109,6 +109,7 @@ std::string family_name(IDWriteFont* font) {
 
 // DirectWrite's objects are thread-safe; one lock keeps a glyph's calls together.
 std::mutex g_mutex;
+thread_local const char* t_failure = "";
 
 }  // namespace
 
@@ -131,11 +132,17 @@ const wchar_t* language_family(CjkLanguage language) noexcept {
 }
 
 std::optional<SystemGlyph> draw_system_glyph(std::uint32_t scalar, CjkLanguage language, float em, bool bold) noexcept {
-    if (scalar > 0x10FFFF || (scalar >= 0xD800 && scalar <= 0xDFFF) || !(em > 0) || em > 1024) return std::nullopt;
+    const auto fail = [](const char* why) -> std::optional<SystemGlyph> {
+        t_failure = why;
+        return std::nullopt;
+    };
+    t_failure = "";
+    if (scalar > 0x10FFFF || (scalar >= 0xD800 && scalar <= 0xDFFF) || !(em > 0) || em > 1024)
+        return fail("no size or no character");
     try {
         std::lock_guard lock(g_mutex);
         auto& dw = direct_write();
-        if (!dw.factory) return std::nullopt;
+        if (!dw.factory) return fail("DirectWrite 2 is missing");
         wchar_t text[2];
         UINT32 length = 1;
         if (scalar >= 0x10000) {
@@ -154,19 +161,20 @@ std::optional<SystemGlyph> draw_system_glyph(std::uint32_t scalar, CjkLanguage l
                                               DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, &mapped, &font,
                                               &scale)) ||
             !font || mapped < length)
-            return std::nullopt;
+            return fail("no system font has it");
         ComPtr<IDWriteFontFace> face;
-        if (FAILED(font->CreateFontFace(&face))) return std::nullopt;
+        if (FAILED(font->CreateFontFace(&face))) return fail("no font face");
         SystemGlyph glyph;
         glyph.face = family_name(font.Get());
         const UINT32 code = scalar;
         UINT16 index = 0;
-        if (FAILED(face->GetGlyphIndices(&code, 1, &index)) || index == 0) return std::nullopt;
+        if (FAILED(face->GetGlyphIndices(&code, 1, &index)) || index == 0)
+            return fail("the mapped font has no glyph for it");
         DWRITE_FONT_METRICS metrics{};
         face->GetMetrics(&metrics);
         DWRITE_GLYPH_METRICS glyph_metrics{};
         if (FAILED(face->GetDesignGlyphMetrics(&index, 1, &glyph_metrics, FALSE)) || !metrics.designUnitsPerEm)
-            return std::nullopt;
+            return fail("no glyph metrics");
         const float size = em * scale;
         glyph.box.advance = static_cast<float>(glyph_metrics.advanceWidth) * size / metrics.designUnitsPerEm;
 
@@ -183,26 +191,28 @@ std::optional<SystemGlyph> draw_system_glyph(std::uint32_t scalar, CjkLanguage l
         if (FAILED(dw.factory->CreateGlyphRunAnalysis(&run, nullptr, DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC,
                                                       DWRITE_MEASURING_MODE_NATURAL, DWRITE_GRID_FIT_MODE_DEFAULT,
                                                       DWRITE_TEXT_ANTIALIAS_MODE_GRAYSCALE, 0, 0, &analysis)))
-            return std::nullopt;
+            return fail("no glyph run analysis");
         RECT bounds{};
-        if (FAILED(analysis->GetAlphaTextureBounds(DWRITE_TEXTURE_ALIASED_1x1, &bounds))) return std::nullopt;
+        if (FAILED(analysis->GetAlphaTextureBounds(DWRITE_TEXTURE_ALIASED_1x1, &bounds))) return fail("no ink bounds");
         if (bounds.right <= bounds.left || bounds.bottom <= bounds.top) return glyph;  // no ink
         glyph.box.left = bounds.left;
         glyph.box.top = bounds.top;
         glyph.box.width = static_cast<std::uint32_t>(bounds.right - bounds.left);
         glyph.box.height = static_cast<std::uint32_t>(bounds.bottom - bounds.top);
-        if (glyph.box.width > 2048 || glyph.box.height > 2048) return std::nullopt;
+        if (glyph.box.width > 2048 || glyph.box.height > 2048) return fail("too large");
         glyph.coverage.width = glyph.box.width;
         glyph.coverage.height = glyph.box.height;
         glyph.coverage.alpha.resize(static_cast<std::size_t>(glyph.box.width) * glyph.box.height);
         if (FAILED(analysis->CreateAlphaTexture(DWRITE_TEXTURE_ALIASED_1x1, &bounds, glyph.coverage.alpha.data(),
                                                 static_cast<UINT32>(glyph.coverage.alpha.size()))))
-            return std::nullopt;
+            return fail("no alpha texture");
         return glyph;
     } catch (...) {
-        return std::nullopt;
+        return fail("an exception");
     }
 }
+
+const char* system_glyph_failure() noexcept { return t_failure; }
 
 FaceMetrics system_face_metrics(CjkLanguage language, bool bold) noexcept {
     // Microsoft YaHei's: 2048 units, ascent 2167, descent 536.

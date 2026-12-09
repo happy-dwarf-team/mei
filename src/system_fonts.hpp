@@ -27,6 +27,8 @@ const wchar_t* language_family(CjkLanguage language) noexcept;
 // `scalar` at `em` pixels in the face the system's fallback maps it to from the language's base
 // family, or nothing when no installed face has it. Thread-safe.
 std::optional<SystemGlyph> draw_system_glyph(std::uint32_t scalar, CjkLanguage language, float em, bool bold) noexcept;
+// Why the last draw_system_glyph on this thread returned nothing, for the log.
+const char* system_glyph_failure() noexcept;
 // The base family's vertical metrics (a typical CJK face's when it is not installed).
 FaceMetrics system_face_metrics(CjkLanguage language, bool bold) noexcept;
 
