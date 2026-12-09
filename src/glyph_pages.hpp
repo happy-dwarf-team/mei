@@ -16,6 +16,10 @@
 // page is made whole instead (2048x2048, the map's 4096x4096 with 4 levels) and cleared; the
 // font's 256 glyphs are drawn when it has loaded (text_blocks.cpp) and the rest on first sight,
 // at the font's size, in the shapes of the translation's language.
+//
+// Stage 3: above UI scale 1 an interface page of Mei's is drawn as many times denser and grows as
+// much (text_pixels.hpp); its font's scale follows as it loads (text_blocks.cpp), and its glyphs go
+// to pixel edges as text is drawn (sharp_text.hpp).
 #pragma once
 
 #include "glyph_cells.hpp"

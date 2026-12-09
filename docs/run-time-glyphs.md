@@ -183,6 +183,12 @@ its device with `Direct3DCreate9Ex`, so the pages keep their glyphs across a dev
 
 ## Stage 3: sharp text above UI scale 1 (`feat`)
 
+Built, with no setting of its own: it comes with Mei's fonts (`bundled_fonts` with `system_glyphs`)
+([how-it-works.md](how-it-works.md#how-a-missing-character-is-drawn)). As built, the conversion at
+`0x1598594` is inside the block at `0x159858C` (11 bytes), so three NOPs remain; a page drawn denser
+grows with the density in steps of 256 (2560×2560 at 1.25) so it holds about as many glyphs; and a
+font whose scale is 1 keeps the game's own whole GUI units in button text, as floats.
+
 For pages Mei draws (stage 2), as Harmony does:
 
 - density `s` = the UI scale (`[font+0x48]+0x32600`) when above 1, at most 4; map fonts stay at 1;

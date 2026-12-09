@@ -283,6 +283,22 @@ Mei's own fonts are drawn the same way, whole ([run-time-glyphs.md](run-time-gly
   colour. A character the page has no room for stays `?`, and the log line counts Mei's pages, the
   bytes of their level 0 and their glyphs drawn.
 
+Above UI scale 1 the game stretches a font's page with a linear filter, so its text is soft. Mei's
+interface fonts are drawn denser instead ([run-time-glyphs.md](run-time-glyphs.md) stage 3, as EU4
+Harmony 1.2.0 does it; `src/sharp_text.hpp`):
+
+- The page is drawn as many times denser as the UI scale (at most 4) and grows as much (2560Ã—2560 at
+  1.25). As the font loads, its scale (`font+0x968`, by which every text path multiplies the line
+  height and each glyph's size, offsets and advance) becomes one over the density and its line height
+  the least the game still takes as the old one, so the text keeps its GUI units. The map's font stays
+  at 1: the UI scale does not stretch the map.
+- Main text puts each glyph's corners on pixel edges, from the device's projection and viewport.
+  Button and tooltip text is drawn into a texture made in pixels rather than GUI units, its glyphs'
+  corners kept as floats and put on the texture's pixel edges, and the texture is shown at its own
+  size on pixel edges (unless the game makes such textures a power of two).
+- A font whose scale is 1, every font but a dense one of Mei's, is drawn as the game draws it. The log
+  line counts the dense pages, and a second line the glyphs and textures put on pixels.
+
 ## How map labels are drawn
 
 Country names on the map come from the localisation and go through their own routines. 15 of the
@@ -489,9 +505,9 @@ changes. `anvil check . --exe` passes on the Steam `eu4.exe` (SHA-256 `9AD3EFE1â
 
 In the original's order, from the lab's analysis:
 
-1. **Glyphs drawn while the game runs**: a missing character is drawn from a system font (stage 1,
-   above); Japanese and Traditional Chinese shapes in Mei's fonts, sharp text above UI scale 1 and
-   map names as distance fields are not done yet. [run-time-glyphs.md](run-time-glyphs.md) is the
+1. **Glyphs drawn while the game runs**: a missing character is drawn from a system font (stage 1),
+   Mei's fonts are drawn from the system's in the translation's shapes (stage 2) and stay sharp
+   above UI scale 1 (stage 3, above); map names as distance fields are not done yet. [run-time-glyphs.md](run-time-glyphs.md) is the
    design and its stages; it takes the original's way of keeping a mod's fonts, but not its D3D9
    hooks and supplemental pages.
 2. **The IME**: the composition display and how it works with Anvil's overlay, which also takes text
