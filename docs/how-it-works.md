@@ -48,6 +48,7 @@ that needs the author's agreement.
 | [Dates and combat titles](#how-dates-and-combat-titles-are-reordered) | `cjk_dates`, with `utf8_localization` | 6 redirects, 1 hook |
 | [Save names](#how-save-names-keep-their-characters) | `utf8_save_names`, with `utf8_localization` | 7 calls, 1 redirect |
 | [Steam Rich Presence](#how-steam-rich-presence-gets-utf-8) | with `utf8_localization` | 1 call (Steam only) |
+| [Achievements](#how-achievements-show-the-translation) | with `utf8_localization` | 3 hooks |
 
 Every setting is on by default except `fuzzy_pinyin`; `settings.toml` has the full list.
 
@@ -385,6 +386,29 @@ is the Steam one (`native_steam_presence.cpp`); Mei redirects that call alone:
 The game's other caller of the conversion keeps it. The GOG builds have no Steam Rich Presence: the
 call and the function are declared absent there.
 
+## How achievements show the translation
+
+The game localises each achievement when it reads `common/achievements.txt`: `<key>_NAME` and
+`<key>_DESC` of the localisation go to the achievement at +0x30 and +0x50 (through `0x14B34A0`,
+which stores the key itself when the localisation has no such key). Its getters prefer the
+platform's text, though: Steam's (or GOG Galaxy's) name and description, through the platform
+object at +0x70, narrowed from UTF-8 to Windows-1252 (`0x1705E00`). Steam carries EU4's
+achievements in English, French, German and Spanish only, so a translation mod's
+`achievements_l_<lang>.yml` stayed hidden while online, and an accented French name lost its UTF-8.
+The idea and the hook sites are EU4 Harmony's achievements module (MIT); `src/achievements.cpp`
+and `src/achievement_hooks.cpp` are Mei's own:
+
+| Symbol | The game | Mei |
+| --- | --- | --- |
+| `achievement_name` `0x95D30`, `achievement_description` `0x95ED0` | the platform's text narrowed to Windows-1252 when it has one, else the localised text | the localised text when the localisation has the key; else the platform's text as UTF-8; else (no platform text, or not UTF-8) the game's function |
+| `sort_achievements` `0xDEE070` | sorts the achievements window's lists stably by the bytes of their names, which puts Chinese names in the order of their code points | a list of Chinese names (some Han, no kana or Hangul) in pinyin order: Windows' `zh-CN` sort key of each name without its colour markers, ties by the bytes, stable; any other list goes to the game's function |
+
+- The offsets come from the bytes of the game's own instructions that read them
+  (`achievement_platform_read`, `achievement_local_name_read`, `achievement_list_count_read` and the
+  rest in `symbols.toml`), so a build where they differ fails `anvil check`.
+- The pinyin order needs no language setting: Mei picks it from the names, as the dates pick theirs
+  from the words. A Traditional Chinese list sorts by pinyin too.
+
 ## What does `symbols.toml` declare?
 
 - Every address of the original: 91 blocks with their 113 continuations, 57 functions, 29 byte
@@ -392,6 +416,7 @@ call and the function are declared absent there.
 - The call site of the Rich Presence text.
 - Mei's own blocks, which the original does not have: `map_upright_block`, `map_curved_scale_block`
   and `map_straight_scale_block`, with their continuations.
+- Mei's own hooks of the achievements and the instructions whose bytes give the offsets they read.
 - The game functions Mei calls (`register_imported_text`, `repeat_text`, `append_text`).
 - The copy buffer of the main text routine and the game's operator new (values of their blocks'
   bytes).

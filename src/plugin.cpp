@@ -7,7 +7,8 @@
 // script and save lexer, the per-glyph text and map blocks that draw and wrap it,
 // the font loader with Mei's bundled fonts, Chinese and pinyin search, UTF-8
 // text input, dates and combat titles, save names, colour stripping by character
-// and the Steam Rich Presence text. Every symbol of
+// and the Steam Rich Presence text; and Mei's own achievements in the translation's
+// words and pinyin order (achievement_hooks.cpp). Every symbol of
 // the original is declared and verified in symbols.toml, so later features only
 // add changes here.
 #include <anvil/anvil.hpp>
@@ -28,6 +29,7 @@
 #include "settings.gen.hpp"
 #include "symbols.gen.hpp"
 
+#include "achievement_hooks.hpp"
 #include "dates_titles.hpp"
 #include "fonts.hpp"
 #include "game_text.hpp"
@@ -211,6 +213,8 @@ struct UnicodePatch : anvil::Plugin {
             if (cfg::utf8_save_names.get()) load_save_names(host);
             if (cfg::cjk_dates.get())
                 host.info("dates and combat titles in CJK word order: {} changes", unicode_patch::load_dates_titles(host));
+            host.info("achievements from the localisation, Chinese in pinyin order: {} hooks",
+                      unicode_patch::load_achievements(host));
         }
         if (cfg::search.get()) load_search(host);
         if (cfg::utf8_input.get())

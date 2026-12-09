@@ -14,7 +14,7 @@ restart = true
 [setting.utf8_localization]
 type = "bool"
 # On: a translation mod's text shows without configuration. The text blocks,
-# the font loader and the map blocks come with it.
+# the font loader, the map blocks and the achievements' texts and order come with it.
 default = true
 label = "UTF-8 localisation"
 description = "The game keeps its localisation in UTF-8 and draws it, and EU4DLL translation packs' escapes become UTF-8. Keep the search on with it: the game's own search misses accented names in UTF-8."

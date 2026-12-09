@@ -23,6 +23,8 @@ Paradox Interactive.
   and the message settings search match characters, pinyin and initials, and finished IME text
   reaches text fields.
 - **Steam status:** your Steam friends see the country's name in Chinese (Steam only).
+- **Achievements:** the achievements window shows the translation's names and descriptions,
+  also while Steam is online, and a Chinese list is in pinyin order.
 
 ## Translation mods
 

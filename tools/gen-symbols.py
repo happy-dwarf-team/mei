@@ -204,6 +204,34 @@ OWN_BLOCKS = {
     0xFD7457: ("map_straight_scale_block", 8, 0xFD745F, "map_straight_scale_return",
                "a straight label's scale in 0xFD7200: movss xmm2, [rax+0x6b0]; the plugin multiplies it by map_name_size"),
 }
+# Mei's own hooks of the achievements window (EU4 Harmony's achievements module): the size of the
+# declared bytes, the C signature and what the function does.
+ACHIEVEMENT_HOOKS = {
+    "achievement_name": (0x95D30, 20, "void* (const void* achievement, void* result)",
+                         "constructs an achievement's name in result: the platform's text (Steam's, through its "
+                         "object at achievement_platform_read) narrowed to Windows-1252 when it has one, else the "
+                         "localised name; the plugin prefers the localised name"),
+    "achievement_description": (0x95ED0, 20, "void* (const void* achievement, void* result)",
+                                "constructs an achievement's description in result as achievement_name does; the "
+                                "plugin prefers the localised description"),
+    "sort_achievements": (0xDEE070, 17, "void (void* list)",
+                          "sorts an array of achievements stably by the bytes of their names (achievement_name) "
+                          "before the achievements window lists them; the plugin sorts Chinese names by pinyin"),
+}
+# The instructions whose bytes give the offsets the achievement hooks read: value name, the byte it is
+# at and what it is.
+ACHIEVEMENT_SITES = {
+    0x95D73: ("achievement_platform_read", 4, "offset", 3, "achievement_name reads the achievement's platform object"),
+    0x95D83: ("achievement_platform_name_call", 3, "slot", 2,
+              "achievement_name calls the platform object's name getter, which returns a pointer to its string"),
+    0x95F23: ("achievement_platform_description_call", 3, "slot", 2,
+              "achievement_description calls the platform object's description getter"),
+    0x95E78: ("achievement_local_name_read", 4, "offset", 3, "achievement_name takes the localised name"),
+    0x96018: ("achievement_local_description_read", 4, "offset", 3,
+              "achievement_description takes the localised description"),
+    0xDEE131: ("achievement_list_data_read", 4, "offset", 3, "sort_achievements reads the array's elements"),
+    0xDEE135: ("achievement_list_count_read", 4, "offset", 3, "sort_achievements reads the array's count, an int"),
+}
 # Calls the original recognises by where they return on Steam (native_search.cpp, and plugin.cpp
 # for text input): their call instructions, so that the plugin finds them on every build.
 CALL_SITES = {
@@ -367,4 +395,10 @@ for rva, before in patches:
         prefix, what = CALL_TARGETS[target]
         name, note = f"{prefix}_call_{rva:x}", f"call 0x{target:X}, {what}; the original NOPs it"
     out += [f"[symbol.{name}]", *where(name, rva, len(before)), 'memory = "code"', f'note = "{note}"', ""]
+for name, (rva, size, signature, note) in ACHIEVEMENT_HOOKS.items():
+    out += [f"[symbol.{name}]", *where(name, rva, size), 'memory = "code"', f'signature = "{signature}"',
+            f'note = "{note}"', ""]
+for rva, (name, size, value, at_byte, note) in ACHIEVEMENT_SITES.items():
+    out += [f"[symbol.{name}]", *where(name, rva, size), 'memory = "code"',
+            value_line(name, value, {"at": at_byte, "size": 1}), f'note = "{note}"', ""]
 sys.stdout.write("\n".join(out))
