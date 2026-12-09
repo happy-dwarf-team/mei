@@ -1540,6 +1540,16 @@ memory = "code"
 signature = "void (char* text, uint64_t size)"
 note = "uppers a text in place with the C runtime's toupper up to its first zero or size bytes (map_upper_block is its loop body); the plugin replaces it whole and uppers ASCII only"
 
+[symbol.map_upright_block]
+sha256 = "D935676EC99111294D1B32D6C70572ADD94E206627AD2C4CDDE7DCC270D24402"
+size = 11
+build."eu4-1.37.5-steam-win64" = { rva = 0xFD4683 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xFD2E93 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xFD2E93 }
+memory = "code"
+resume = "map_upright_return"
+note = "a country label's glyph along its curve, after its direction is normalized: lea rdx, [rbp]; lea rcx, [rbp+0x320]; the plugin turns the glyph of a one-character label upright"
+
 [symbol.country_find_call_efc38f]
 build."eu4-1.37.5-steam-win64" = { rva = 0xEFC38F, sha256 = "F40CFEEC99BBE45204609F0B9E5362BCB178BB0AFC50057B1A5414594D6B7EC4", size = 5 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0xEFAB3F, sha256 = "A6BE6CEED5945A053895B082436964CE494D218CE034335C19734E1232F90065", size = 5 }
@@ -1750,6 +1760,13 @@ size = 4
 build."eu4-1.37.5-steam-win64" = { rva = 0xFD415F }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0xFD296F }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0xFD296F }
+memory = "code"
+note = "where a replaced block continues"
+
+[symbol.map_upright_return]
+build."eu4-1.37.5-steam-win64" = { rva = 0xFD468E, sha256 = "8DDDAC9E0B0EC78D1677A5CB166A3B6528EF5D326E33B230D57F0722B228CD0B", size = 4 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xFD2E9E, sha256 = "64C9097B31656B635D078AFFF649B81710DD80483A61FDAAD0F87276D83E30ED", size = 4 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xFD2E9E, sha256 = "64C9097B31656B635D078AFFF649B81710DD80483A61FDAAD0F87276D83E30ED", size = 4 }
 memory = "code"
 note = "where a replaced block continues"
 

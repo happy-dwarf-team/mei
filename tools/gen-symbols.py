@@ -184,6 +184,13 @@ OWN_HOOKS = {
                          "uppers a text in place with the C runtime's toupper up to its first zero or size bytes "
                          "(map_upper_block is its loop body); the plugin replaces it whole and uppers ASCII only"),
 }
+# Blocks this plugin replaces that the original leaves alone: Steam address, the block's size, and where it
+# continues, with their names and what they do.
+OWN_BLOCKS = {
+    0xFD4683: ("map_upright_block", 11, 0xFD468E, "map_upright_return",
+               "a country label's glyph along its curve, after its direction is normalized: lea rdx, [rbp]; "
+               "lea rcx, [rbp+0x320]; the plugin turns the glyph of a one-character label upright"),
+}
 # Calls the original recognises by where they return on Steam (native_search.cpp, and plugin.cpp
 # for text input): their call instructions, so that the plugin finds them on every build.
 CALL_SITES = {
@@ -316,6 +323,10 @@ for name, (rva, kind, note) in INLINE.items():
 for name, (rva, signature, note) in OWN_HOOKS.items():
     out += [f"[symbol.{name}]", *where(name, rva, 16), 'memory = "code"', f'signature = "{signature}"',
             f'note = "{note}"', ""]
+for rva, (name, size, resume, resume_name, note) in OWN_BLOCKS.items():
+    out += [f"[symbol.{name}]", *where(name, rva, size), 'memory = "code"', f'resume = "{resume_name}"',
+            f'note = "{note}"', ""]
+    continuations.setdefault(resume, resume_name)
 for rva, (name, size, note) in CALL_SITES.items():
     out += [f"[symbol.{name}]", *where(name, rva, size), 'memory = "code"',
             f'note = "{note}; the plugin maps where it returns to the Steam address the original checks"', ""]

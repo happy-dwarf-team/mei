@@ -208,6 +208,8 @@
   "map_page_tag_return": "0x1594F2E",
   "map_upper_block": "0x14B4685",
   "map_upper_return": "0x14B4698",
+  "map_upright_block": "0xFD2E93",
+  "map_upright_return": "0xFD2E9E",
   "map_vertex_count_block": "0xFD5B40",
   "map_vertex_count_return": "0xFD5B5A",
   "measure_paragraph_height": "0x1591F90",

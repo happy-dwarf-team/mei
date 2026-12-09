@@ -504,8 +504,9 @@ void popup_icon_end(Cpu& c) noexcept {
 }
 
 // --- the map labels (map_hooks.asm): province labels 0x159DA60, the label fit
-// 0x159E510, country labels along their curve 0xFD3850 and 0xFD5B70, their
-// letter spacing 0xFD7200, and the upper and lower case of label text ---
+// 0x159E510, country labels along their curve 0xFD3850 and their letter spacing
+// and glyph count 0xFD5B70, straight labels 0xFD7200, and the upper and lower case
+// of label text ---
 // The original's shaping of whole labels, its atlas page tags, line breaks and
 // kerning for characters above U+00FF are not ported, as for the UI text.
 
@@ -640,6 +641,21 @@ void map_justify_advance(Cpu& c) noexcept {
     c.rsi = low(c.rsi + 1);
     at<std::uint32_t>(c.rbp + 0x7E8) = static_cast<std::uint32_t>(c.rsi);
     at<std::uint64_t>(c.rbp + 0x118) = c.rcx;
+}
+
+// A label of one character stands upright. The curve turns each glyph to its direction
+// at the glyph's place along it, from 0 to 1, and a single glyph takes 1, the curve's
+// end, where the curve may hook back: a one-character Chinese country name lay on its
+// side or upside down. Here the glyph's direction, two floats at [rbp], has just been
+// normalized; a label of one character (map_justify_count) gets (1, 0), along the map's
+// x axis. Mei's own block: the original leaves the curve's direction alone.
+void map_upright(Cpu& c) noexcept {
+    if (at<std::uint64_t>(c.rbp + 0x168) == 1) {
+        at<float>(c.rbp) = 1.0f;
+        at<float>(c.rbp + 4) = 0.0f;
+    }
+    c.rdx = c.rbp;
+    c.rcx = c.rbp + 0x320;
 }
 
 void map_adjust_copy(Cpu& c) noexcept {
@@ -787,6 +803,7 @@ std::size_t load_map_blocks(anvil::Host& host, std::vector<anvil::Change>& chang
     replace(sym::map_justify_count_block, map_justify_count);
     replace(sym::map_justify_measure_block, map_justify_measure);
     replace(sym::map_justify_advance_block, map_justify_advance);
+    replace(sym::map_upright_block, map_upright);
     replace(sym::map_adjust_copy_block, map_adjust_copy);
     replace(sym::map_adjust_glyph_block, map_adjust_glyph);
     replace(sym::map_adjust_gap_end_block, map_adjust_gap_end);
