@@ -24,6 +24,8 @@
 #include <anvil/anvil.hpp>
 
 #include <memory>
+
+struct IDirect3DDevice9;
 #include <string>
 #include <string_view>
 
@@ -33,9 +35,13 @@ namespace unicode_patch {
 bool load_glyph_pages(anvil::Host& host);
 // Around the font's load: a page the loader makes meanwhile gets a strip; afterwards its source,
 // or null when the load made no page (the texture manager had it, or its format has no encoder).
-// `path` is the font's file (font+0xE0) and `line` its line height and base.
-void begin_font_page(std::string_view path) noexcept;
+// `path` is the font's file (font+0xE0) and `line` its line height and base. `density` (stage 3,
+// text_pixels.hpp) is how many pixels a GUI unit of one of Mei's interface fonts takes on its page,
+// the UI scale above 1; every other page keeps 1.
+void begin_font_page(std::string_view path, float density) noexcept;
 std::shared_ptr<GlyphSource> end_font_page(std::string_view path, FontLine line) noexcept;
+// The game's Direct3D device, once a page was made (null before): stage 3 reads where its pixels are.
+IDirect3DDevice9* glyph_device() noexcept;
 // One log line: pages with a strip, glyphs drawn and refused, the time spent drawing.
 std::string glyph_pages_summary();
 

@@ -58,6 +58,9 @@ public:
         (void)scalar, (void)record;
         return false;
     }
+    // Stage 3: how many pixels of the page a GUI unit of its fonts takes (text_pixels.hpp); 1 for a
+    // page whose glyphs are as large as their GUI units.
+    virtual float density() const noexcept { return 1.0f; }
 };
 
 // While the loader reads a font's file. `table` is font+0x120 and `page` the font's
@@ -87,6 +90,8 @@ const NativeGlyph* find_glyph(void* const* table, std::uint32_t scalar) noexcept
 // gets stays (null keeps it); the font gets an entry even without glyphs above U+00FF, so a
 // later font of the page shares the source.
 void attach_glyph_source(void* const* table, std::string_view page, std::shared_ptr<GlyphSource> source) noexcept;
+// The density of the source of the font's set (GlyphSource::density), 1 without one.
+float glyph_source_density(void* const* table) noexcept;
 // After find_glyph found nothing: the glyph the page's source draws, or null (no source, or the
 // source could not draw it; it is not asked again).
 const NativeGlyph* draw_glyph(void* const* table, std::uint32_t scalar) noexcept;
