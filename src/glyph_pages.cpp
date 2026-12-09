@@ -477,8 +477,8 @@ std::shared_ptr<GlyphSource> end_font_page(std::string_view path, FontLine line)
 std::string glyph_pages_summary() {
     const auto usage = glyph_set_usage();
     return std::format("run-time glyphs ({}): {} pages with a strip ({} KiB of level 0), {} of Mei's fonts ({} KiB of "
-                       "level 0, {} of their 256 glyphs drawn), {} glyphs drawn from system fonts and {} refused in {} "
-                       "ms, {} pages full, {} pages in other formats",
+                       "level 0, {} glyphs below U+0100 drawn for them), {} glyphs drawn from system fonts and {} "
+                       "refused in {} ms, {} pages full, {} pages in other formats",
                        language_name(translation_language()), g_pages.load(), g_strip_bytes.load() / 1024,
                        g_mei_pages.load(), g_mei_bytes.load() / 1024, usage.byte_glyphs, usage.drawn, usage.refused,
                        g_draw_us.load() / 1000, g_full.load(), g_other_formats.load());
