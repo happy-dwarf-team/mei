@@ -55,6 +55,22 @@ bool has_cjk(std::string_view utf8) noexcept;
 inline constexpr std::uint64_t kCjkTranslationValues = 100;
 bool cjk_translation() noexcept;
 
+// The language of a CJK translation, for the shapes of the glyphs Mei draws from system fonts
+// (docs/run-time-glyphs.md, stage 1). Each value with CJK characters counts once for each of: kana
+// (Japanese), Hangul (Korean), a character only Simplified Chinese writes (们, 这, 国 …) and one
+// only Traditional Chinese writes (們, 這, 國 …).
+enum class CjkLanguage { simplified, traditional, japanese, korean };
+struct LanguageCounts {
+    std::uint64_t kana = 0, hangul = 0, simplified = 0, traditional = 0;
+};
+void count_language(std::string_view utf8, LanguageCounts& counts) noexcept;
+// Korean when a quarter of the CJK values have Hangul, Japanese when a quarter have kana,
+// Traditional Chinese when more values have its own characters than Simplified's, else Simplified.
+CjkLanguage pick_language(const LanguageCounts& counts, std::uint64_t cjk_values) noexcept;
+// The import's language so far.
+CjkLanguage translation_language() noexcept;
+const char* language_name(CjkLanguage language) noexcept;
+
 // The lexer's token buffer holds an EU4DLL escape marker. The game reads millions
 // of tokens and almost none has one, so this comes before the original's import.
 bool token_has_legacy_escape(const char* text, std::size_t capacity) noexcept;

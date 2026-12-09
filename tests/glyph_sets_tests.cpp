@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdio>
 #include <cstdint>
+#include <memory>
 
 namespace {
 
@@ -113,11 +114,66 @@ void many() {
     release_glyph_font(table.get());
 }
 
+// A page that draws what is below U+5000, at x = the code point's low byte, and sees the
+// page's own glyph of 中 as its reference.
+struct FakeSource final : GlyphSource {
+    int calls = 0;
+    bool saw_reference = false;
+    bool draw(std::uint32_t scalar, const GlyphLookup& own, NativeGlyph& record) noexcept override {
+        ++calls;
+        saw_reference = own.find(0x4E2D) != nullptr;
+        if (scalar >= 0x5000) return false;
+        record = {};
+        record.x = static_cast<std::int16_t>(scalar & 0xFF);
+        return true;
+    }
+};
+
+void drawing() {
+    Table first, second;
+    const std::string_view page = "drawn\n";
+    check(read_line(first, page, 0x4E2D, 1), "the page's own glyph");
+    auto source = std::make_shared<FakeSource>();
+    check(!draw_glyph(first.get(), 0x4E00), "no source yet: nothing drawn");
+    attach_glyph_source(first.get(), page, source);
+    check(!draw_glyph(first.get(), 0x4E00), "nothing drawn while the page's file is still read");
+    seal_glyph_font(first.get());
+    const auto* drawn = draw_glyph(first.get(), 0x4E01);
+    check(drawn && drawn->x == 0x01 && source->calls == 1, "a missing glyph is drawn");
+    check(source->saw_reference, "the source sees the page's own glyphs");
+    check(draw_glyph(first.get(), 0x4E01) == drawn && source->calls == 1, "and drawn once");
+    check(find_glyph(first.get(), 0x4E01) == drawn, "then found like the file's own");
+    check(find_glyph(first.get(), 0x4E2D) && find_glyph(first.get(), 0x4E2D)->x == 1, "the file's glyph stays");
+    check(!draw_glyph(first.get(), 0x6000) && source->calls == 2, "a glyph the source cannot draw");
+    check(!draw_glyph(first.get(), 0x6000) && source->calls == 2, "is not asked again");
+
+    // A later font of the page shares what was drawn; a second source does not replace the first.
+    check(!read_line(second, page, 0x4E2D, 99), "a later font of the page");
+    attach_glyph_source(second.get(), page, std::make_shared<FakeSource>());
+    seal_glyph_font(second.get());
+    check(find_glyph(second.get(), 0x4E01) == drawn, "shares the drawn glyph");
+    check(draw_glyph(second.get(), 0x4E02) != nullptr && source->calls == 3, "and the first source draws for it");
+
+    const auto usage = glyph_set_usage();
+    check(usage.drawn == 2 && usage.refused == 1, "drawn and refused counts");
+
+    // A font without glyphs above U+00FF gets an entry from its source alone.
+    Table plain;
+    auto plain_source = std::make_shared<FakeSource>();
+    attach_glyph_source(plain.get(), "plain\n", plain_source);
+    seal_glyph_font(plain.get());
+    check(draw_glyph(plain.get(), 0x4E03) && plain_source->calls == 1, "a font with no CJK glyphs draws too");
+    release_glyph_font(first.get());
+    release_glyph_font(second.get());
+    release_glyph_font(plain.get());
+}
+
 }  // namespace
 
 int glyph_sets_tests() {
     sharing();
     ranges();
     many();
+    drawing();
     return g_failures;
 }

@@ -16,6 +16,7 @@ struct SettingState {
     bool bundled_fonts;
     bool cjk_dates;
     bool utf8_save_names;
+    bool system_glyphs = false;
 };
 
 // The settings that are on but skipped because utf8_localization is off, as one log
@@ -27,6 +28,7 @@ inline std::string skipped_settings_note(const SettingState& s) {
     if (s.bundled_fonts) on.push_back("bundled_fonts");
     if (s.cjk_dates) on.push_back("cjk_dates");
     if (s.utf8_save_names) on.push_back("utf8_save_names");
+    if (s.system_glyphs) on.push_back("system_glyphs");
     if (on.empty()) return {};
     std::string names;
     for (std::size_t i = 0; i < on.size(); ++i) {

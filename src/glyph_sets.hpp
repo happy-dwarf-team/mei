@@ -17,6 +17,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string_view>
 
 namespace unicode_patch {
@@ -24,11 +25,31 @@ namespace unicode_patch {
 using eu4unicode::NativeGlyph;
 
 struct GlyphSetUsage {
-    std::size_t fonts;   // fonts with glyphs above U+00FF
-    std::size_t shared;  // of them, fonts that share an earlier font's set
-    std::size_t pages;   // sets
-    std::size_t glyphs;  // records in all sets
-    std::size_t bytes;   // their code points and records
+    std::size_t fonts = 0;    // fonts with glyphs above U+00FF
+    std::size_t shared = 0;   // of them, fonts that share an earlier font's set
+    std::size_t pages = 0;    // sets
+    std::size_t glyphs = 0;   // records in all sets
+    std::size_t bytes = 0;    // their code points and records
+    std::size_t drawn = 0;    // glyphs a source drew at run time (stage 1)
+    std::size_t refused = 0;  // characters a source could not draw
+};
+
+// The page's own glyphs, for a source that fits a new glyph to them.
+class GlyphLookup {
+public:
+    virtual const NativeGlyph* find(std::uint32_t scalar) const noexcept = 0;
+
+protected:
+    ~GlyphLookup() = default;
+};
+
+// A page that draws a glyph its file lacks (docs/run-time-glyphs.md, stage 1: glyph_pages.cpp).
+class GlyphSource {
+public:
+    virtual ~GlyphSource() = default;
+    // Draws `scalar` onto the page and fills `record`; false when no face has it or the page is
+    // full. Called once per character and page, under the page's lock.
+    virtual bool draw(std::uint32_t scalar, const GlyphLookup& own, NativeGlyph& record) noexcept = 0;
 };
 
 // While the loader reads a font's file. `table` is font+0x120 and `page` the font's
@@ -48,8 +69,16 @@ void seal_glyph_font(void* const* table) noexcept;
 // Before the game frees the font's table.
 void release_glyph_font(void* const* table) noexcept;
 
-// The text blocks: the font's glyph for `scalar` above U+00FF, or null.
+// The text blocks: the font's glyph for `scalar` above U+00FF (of its file or drawn), or null.
 const NativeGlyph* find_glyph(void* const* table, std::uint32_t scalar) noexcept;
+
+// At the end of the font's load: the page's source of missing glyphs. The first source a page
+// gets stays (null keeps it); the font gets an entry even without glyphs above U+00FF, so a
+// later font of the page shares the source.
+void attach_glyph_source(void* const* table, std::string_view page, std::shared_ptr<GlyphSource> source) noexcept;
+// After find_glyph found nothing: the glyph the page's source draws, or null (no source, or the
+// source could not draw it; it is not asked again).
+const NativeGlyph* draw_glyph(void* const* table, std::uint32_t scalar) noexcept;
 
 GlyphSetUsage glyph_set_usage() noexcept;
 

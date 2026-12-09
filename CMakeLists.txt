@@ -132,11 +132,19 @@ target_compile_features(port_glyph_sets PUBLIC cxx_std_20)
 target_link_libraries(port_glyph_sets PUBLIC glyph_registry)
 target_compile_options(port_glyph_sets PRIVATE /W4 /utf-8 /EHsc)
 
+# Run-time glyphs (docs/run-time-glyphs.md): the cells, encoders and metrics, and the glyphs
+# DirectWrite draws from the system's fonts, shared with port_tests.
+add_library(port_glyph_cells STATIC src/glyph_cells.cpp src/system_fonts.cpp)
+target_include_directories(port_glyph_cells PUBLIC src)
+target_compile_features(port_glyph_cells PUBLIC cxx_std_20)
+target_link_libraries(port_glyph_cells PUBLIC glyph_registry port_localisation dwrite)
+target_compile_options(port_glyph_cells PRIVATE /W4 /utf-8 /EHsc)
+
 anvil_add_plugin(mei SOURCES src/plugin.cpp src/text_blocks.cpp src/text_input.cpp src/fonts.cpp src/script_lexer.cpp
-    src/dates_titles.cpp)
+    src/dates_titles.cpp src/glyph_pages.cpp)
 target_include_directories(mei PRIVATE include)
-target_link_libraries(mei PRIVATE port_search port_localisation port_text_drawing port_glyph_sets unicode_editor
-    native_steam_presence native_color_strip port_cjk_format)
+target_link_libraries(mei PRIVATE port_search port_localisation port_text_drawing port_glyph_sets port_glyph_cells
+    unicode_editor native_steam_presence native_color_strip port_cjk_format)
 
 # The release package (`cmake --install build --component plugin --prefix dist/package`):
 # mei/ as Anvil loads it, with the licences of the code it holds. Mei's fonts are built
@@ -177,9 +185,9 @@ endforeach()
 # This plugin's own glue: the detours pick the same callers as the original, the
 # localisation import keeps the game's text in UTF-8, and the text blocks decode it.
 add_executable(port_tests tests/port_tests.cpp tests/localisation_tests.cpp tests/text_drawing_tests.cpp
-    tests/cjk_format_tests.cpp tests/settings_notes_tests.cpp tests/glyph_sets_tests.cpp)
+    tests/cjk_format_tests.cpp tests/settings_notes_tests.cpp tests/glyph_sets_tests.cpp tests/glyph_cells_tests.cpp)
 target_compile_features(port_tests PRIVATE cxx_std_20)
 target_link_libraries(port_tests PRIVATE port_search port_localisation port_text_drawing port_cjk_format
-    port_glyph_sets)
+    port_glyph_sets port_glyph_cells)
 target_compile_options(port_tests PRIVATE /W4 /utf-8 /EHsc)
 add_test(NAME port COMMAND port_tests)

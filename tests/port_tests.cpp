@@ -29,6 +29,7 @@ int text_drawing_tests();  // text_drawing_tests.cpp: its failures
 int cjk_format_tests();    // cjk_format_tests.cpp: its failures
 int settings_notes_tests(); // settings_notes_tests.cpp: its failures
 int glyph_sets_tests();     // glyph_sets_tests.cpp: its failures
+int glyph_cells_tests();    // glyph_cells_tests.cpp: its failures
 
 int main() {
     using eu4unicode::display_search_contains;
@@ -184,6 +185,7 @@ int main() {
     g_failures += cjk_format_tests();
     g_failures += settings_notes_tests();
     g_failures += glyph_sets_tests();
+    g_failures += glyph_cells_tests();
     std::printf("%s\n", g_failures == 0 ? "ok" : "failed");
     return g_failures == 0 ? 0 : 1;
 }

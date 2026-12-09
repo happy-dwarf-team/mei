@@ -50,6 +50,14 @@ label = "Map name size (%)"
 description = "Draws the names of countries, provinces and seas on the map larger or smaller than the game does, for Chinese, Japanese and Korean names that are hard to read at the game's size. Names may then run past their territory."
 restart = true
 
+[setting.system_glyphs]
+type = "bool"
+# Needs utf8_localization, whose text blocks ask for the glyphs (docs/run-time-glyphs.md, stage 1).
+default = true
+label = "Missing characters from system fonts"
+description = "A character that no font of the game or of a translation mod has, such as a rare name or a Chinese save name in the English game, is drawn from a Windows font in the shapes of the translation's language instead of showing as ?. The fonts' own characters stay as they are."
+restart = true
+
 [setting.utf8_input]
 type = "bool"
 # On: typing is part of what Mei is for. The IME's candidate window is not

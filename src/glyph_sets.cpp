@@ -8,6 +8,7 @@
 #include <shared_mutex>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace unicode_patch {
@@ -24,6 +25,11 @@ struct Set {
     // Once sealed: sorted code points and their records, never changed again.
     std::vector<std::uint32_t> scalars;
     std::vector<NativeGlyph> records;
+    // Drawn at run time, under `mutex` (node-based: a record keeps its address).
+    std::shared_ptr<GlyphSource> source;
+    std::atomic<bool> has_added{false};
+    std::unordered_map<std::uint32_t, NativeGlyph> added;
+    std::unordered_set<std::uint32_t> refused;
 
     std::size_t size() noexcept {
         if (sealed.load(std::memory_order_acquire)) return records.size();
@@ -171,7 +177,13 @@ const NativeGlyph* find_glyph(void* const* table, std::uint32_t scalar) noexcept
         const auto found = g_fonts.find(identity(table));
         if (found == g_fonts.end()) return nullptr;
         auto& set = *found->second.set;
-        if (set.sealed.load(std::memory_order_acquire)) return sealed_glyph(set, scalar);
+        if (set.sealed.load(std::memory_order_acquire)) {
+            if (const auto* glyph = sealed_glyph(set, scalar)) return glyph;
+            if (!set.has_added.load(std::memory_order_acquire)) return nullptr;
+            std::lock_guard set_lock(set.mutex);
+            const auto added = set.added.find(scalar);
+            return added == set.added.end() ? nullptr : &added->second;
+        }
         // A page whose first font is still loading (or has no load hook to seal it).
         std::lock_guard set_lock(set.mutex);
         if (set.sealed.load(std::memory_order_relaxed)) return sealed_glyph(set, scalar);
@@ -182,10 +194,60 @@ const NativeGlyph* find_glyph(void* const* table, std::uint32_t scalar) noexcept
     }
 }
 
+void attach_glyph_source(void* const* table, std::string_view page, std::shared_ptr<GlyphSource> source) noexcept {
+    if (!table) return;
+    try {
+        std::unique_lock lock(g_mutex);
+        auto& font = font_of(table, page);
+        std::lock_guard set_lock(font.set->mutex);
+        if (!font.set->source) font.set->source = std::move(source);
+    } catch (...) {
+    }
+}
+
+const NativeGlyph* draw_glyph(void* const* table, std::uint32_t scalar) noexcept {
+    if (!table || !in_range(scalar)) return nullptr;
+    try {
+        std::shared_ptr<Set> set;
+        {
+            std::shared_lock lock(g_mutex);
+            const auto found = g_fonts.find(identity(table));
+            if (found == g_fonts.end()) return nullptr;
+            set = found->second.set;
+        }
+        // A set is drawn into once sealed: before that its first font is still reading its file.
+        if (!set->sealed.load(std::memory_order_acquire)) return nullptr;
+        std::lock_guard set_lock(set->mutex);
+        if (const auto added = set->added.find(scalar); added != set->added.end()) return &added->second;
+        if (!set->source || set->refused.contains(scalar)) return nullptr;
+        // Under the set's lock: the page's own records and those drawn before.
+        struct Own final : GlyphLookup {
+            const Set& set;
+            explicit Own(const Set& s) : set(s) {}
+            const NativeGlyph* find(std::uint32_t s) const noexcept override {
+                if (const auto* glyph = sealed_glyph(set, s)) return glyph;
+                const auto added = set.added.find(s);
+                return added == set.added.end() ? nullptr : &added->second;
+            }
+        } own(*set);
+        NativeGlyph record{};
+        if (!set->source->draw(scalar, own, record)) {
+            set->refused.insert(scalar);
+            return nullptr;
+        }
+        const auto* glyph = &set->added.emplace(scalar, record).first->second;
+        set->has_added.store(true, std::memory_order_release);
+        return glyph;
+    } catch (...) {
+        return nullptr;
+    }
+}
+
 GlyphSetUsage glyph_set_usage() noexcept {
     try {
         std::shared_lock lock(g_mutex);
-        GlyphSetUsage usage{g_fonts.size(), 0, 0, 0, 0};
+        GlyphSetUsage usage;
+        usage.fonts = g_fonts.size();
         for (const auto& [key, font] : g_fonts)
             if (!font.reads) ++usage.shared;
         for (const auto& [paths, page] : g_pages)
@@ -194,6 +256,9 @@ GlyphSetUsage glyph_set_usage() noexcept {
                 const auto glyphs = set->size();
                 usage.glyphs += glyphs;
                 usage.bytes += glyphs * (sizeof(std::uint32_t) + sizeof(NativeGlyph));
+                std::lock_guard set_lock(set->mutex);
+                usage.drawn += set->added.size();
+                usage.refused += set->refused.size();
             }
         return usage;
     } catch (...) {

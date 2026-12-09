@@ -40,6 +40,7 @@ that needs the author's agreement.
 | [Colour stripping](#how-colour-markers-are-stripped) | with `utf8_localization` | 1 hook |
 | [Font loader](#how-cjk-fonts-load) | with `utf8_localization` | the U+10FFFF limit, the 64 MiB texture limit, 3 blocks, 2 hooks, the glyph sets |
 | [Mei's fonts](#how-cjk-fonts-load) | `bundled_fonts`, with `utf8_localization` | the font loader's entry, 5 atlases (`tools/meifonts.cpp`, `tools/build-fonts.ps1`) |
+| [Missing characters from system fonts](#how-a-missing-character-is-drawn) | `system_glyphs`, with `utf8_localization` | 2 imports of `d3dx9_43.dll` while a font loads |
 | [Map labels](#how-map-labels-are-drawn) | with `utf8_localization` | 16 blocks; the game's two ASCII case functions replaced whole (2 hooks) |
 | [Map name size](#how-map-labels-are-drawn) | `map_name_size` other than 100 | 2 blocks |
 | [Text input](#how-typed-text-reaches-a-field) | `utf8_input` | 5 blocks, 17 hooks, the IME patch |
@@ -210,6 +211,34 @@ Which font is used:
 - The original's `fontpack` tool (built here) and `tools/make-font-mod.py` make a test mod's fonts
   from the system's fonts.
 
+## How a missing character is drawn
+
+A character that the font's page lacks (a rare name, a Chinese save name in the English game, a
+Japanese name in a Chinese translation) is drawn from a Windows font onto the page the first time a
+text routine asks for it (`system_glyphs`, [run-time-glyphs.md](run-time-glyphs.md) stage 1):
+
+- **Room.** While the font loader's entry runs, Mei replaces two imports of `eu4.exe` from
+  `d3dx9_43.dll` (`src/glyph_pages.cpp`): `D3DXCreateTexture` makes the page taller by a strip
+  (`max(256, H / 8)` rows, 128 for a page of at most 1024 rows, never past the device's limit or
+  16,384), and `D3DXLoadSurfaceFromMemory` loads each level as one copy of the file's rows and the
+  strip's zeros, instead of stretching the file. The game reads the page's size from the texture before it lays
+  anything out, so its UVs are right from the start.
+- **The glyph.** `glyph()` in `src/text_blocks.cpp`, which every text routine asks, finds the
+  character in no set: the page's source draws it with DirectWrite (`src/system_fonts.cpp`) in the
+  face the system's font fallback picks from the base family of the translation's language
+  (Microsoft YaHei, Microsoft JhengHei, Yu Gothic UI or Malgun Gothic). The language comes from the
+  localisation import's count of kana, Hangul and characters only one Chinese script writes
+  (`translation_language`, `src/localisation.hpp`). Its size and place follow a glyph of the page's
+  own (中, 国, 國, 的, あ, 한 or 가) when it has one, else the font's line height and base.
+- **The pixels.** The coverage (natural symmetric rendering, grayscale antialiasing, EU4 Harmony's
+  tone curve on light ink) is packed into the strip and uploaded in the page's format (A8R8G8B8, DXT3
+  or DXT5; `src/glyph_cells.cpp`) with its mips, through a one-level system-memory texture and
+  `UpdateSurface`; a map page's ink is the colour of its own glyphs.
+  The record joins the page's set, so the glyph is drawn once per page.
+- **What stays.** A font's own glyphs are never redrawn, a Latin letter with a plain form keeps it,
+  and a character no installed face has, or that finds the strip full, stays `?`. The log line at
+  the main menu counts the pages, the glyphs drawn and refused, and the time spent drawing.
+
 ## How map labels are drawn
 
 Country names on the map come from the localisation and go through their own routines. 15 of the
@@ -355,10 +384,11 @@ changes. `anvil check . --exe` passes on the Steam `eu4.exe` (SHA-256 `9AD3EFE1�
 
 In the original's order, from the lab's analysis:
 
-1. **Glyphs drawn while the game runs**: a missing character from a system font instead of `?`,
-   Japanese and Traditional Chinese shapes, sharp text above UI scale 1 and map names as distance
-   fields. [run-time-glyphs.md](run-time-glyphs.md) is the design and its stages; it takes the
-   original's way of keeping a mod's fonts, but not its D3D9 hooks and supplemental pages.
+1. **Glyphs drawn while the game runs**: a missing character is drawn from a system font (stage 1,
+   above); Japanese and Traditional Chinese shapes in Mei's fonts, sharp text above UI scale 1 and
+   map names as distance fields are not done yet. [run-time-glyphs.md](run-time-glyphs.md) is the
+   design and its stages; it takes the original's way of keeping a mod's fonts, but not its D3D9
+   hooks and supplemental pages.
 2. **The IME**: the composition display and how it works with Anvil's overlay, which also takes text
    input; then a test with a real IME (Microsoft Pinyin, Microsoft IME for Japanese and Korean).
    After this the typed query is always UTF-8, and the Windows-1252 conversion of

@@ -96,14 +96,18 @@ At the pin (v0.1.16) and at its `main` of 8 December 2026 the original:
 
 ## Stage 1: a missing glyph from a system font (`feat`)
 
+Built: the `system_glyphs` setting ([how-it-works.md](how-it-works.md#how-a-missing-character-is-drawn)).
+
 ### Room on the page
 
 - Mei already hooks the font loader's entry (`load_font_atlas` `0x15953C0`). While it runs, Mei replaces
   two imports of `eu4.exe` from `d3dx9_43.dll` (`replace_import`, the same on every build):
   - `D3DXCreateTexture`: the height grows by a strip of rows (below), rounded so that a DXT format stays a
     multiple of 4 and each mip level keeps the file's rows;
-  - `D3DXLoadSurfaceFromMemory`: a destination rectangle of the file's size per level, in place of the
-    game's NULL (the whole surface), so the file's pixels are not stretched.
+  - `D3DXLoadSurfaceFromMemory`: each level loads as one copy of the file's rows followed by the strip's
+    zeros, so the file's pixels are not stretched. Built so after the first game test (9 December 2026):
+    with the file loaded into a destination rectangle and the strip cleared by a second load, the game
+    drew none of its text.
 - A page the texture manager already holds (another font with the same file) is not created again and keeps
   its strip.
 - The strip: `max(256, H / 8)` rows for a page of a mod or of Mei, 128 rows for the game's own pages, never
@@ -140,8 +144,9 @@ At the pin (v0.1.16) and at its `main` of 8 December 2026 the original:
 - Ink: white on interface pages; on a map page (a line over 48 pixels) the colour of the page's own
   glyphs, read from the file's pixels as they pass `D3DXLoadSurfaceFromMemory`.
 - Upload: the glyph's cell, aligned to 4 pixels, encoded in the page's format (A8R8G8B8, DXT3 or DXT5:
-  a flat colour block and an alpha block) into a SYSTEMMEM surface of the cell's size, then
+  a flat colour block and an alpha block) into a one-level SYSTEMMEM texture of the cell's size, then
   `UpdateSurface` into level 0 of the page; on a page with mips, the levels below too, box-filtered.
+  (An offscreen plain surface, the first choice, refuses DXT3 and DXT5 with `D3DERR_INVALIDCALL`.)
   A page in another format gets no glyphs (`?`, logged once).
 - Threads: text is laid out on the main thread and on the loading screen's; each page has a lock, and the
   game creates its device with `D3DCREATE_MULTITHREADED`. The new glyph is on the page before the draw
@@ -182,7 +187,7 @@ For pages Mei draws (stage 2), as Harmony does:
   (`0x15978BF`, `0x15978FD`).
 
 These are new addresses: each needs both GOG builds in `tools/gog-*.json`. A mod's bitmap font stays a
-bitmap and stays soft; see the open decision below.
+bitmap and stays soft unless the player turns on the setting of decision 1 below.
 
 ## Stage 4: map names as distance fields (`feat`)
 
@@ -226,14 +231,15 @@ menu.
 - In the game, each stage, under the game lock, with the Simplified Chinese, Traditional Chinese and
   Korean mods: screenshots of a rare character, of Japanese and Traditional shapes, and of UI scale 1.25.
 
-## Open decisions
+## Decisions
 
-1. **Translation mods' fonts drawn from system fonts, as an opt-in.** All three translation mods tested
-   bring their own interface and map fonts, so with the rule "a mod's fonts stay" stages 3 and 4 change
-   nothing for their players: only stage 1's missing glyphs reach them. A setting (off by default) could
-   let Mei draw those fonts too, with stage 2's mechanism, picking the size from the font's name: sharp
-   text at any UI scale and distance-field names for Simplified and Traditional Chinese players, at the
-   cost of the mod's look. Proposed: built in stage 2, off by default.
+1. **Translation mods' fonts drawn from system fonts, as an opt-in.** Decided by the maintainer on
+   9 December 2026: stage 2 adds the setting, off by default; a mod's own fonts stay as they are
+   unless the player turns it on. All three translation mods tested bring their own interface and map
+   fonts, so with the rule "a mod's fonts stay" stages 3 and 4 change nothing for their players: only
+   stage 1's missing glyphs reach them. With the setting on, Mei draws those fonts too, with stage 2's
+   mechanism, picking the size from the font's name: sharp text at any UI scale and distance-field
+   names for Simplified and Traditional Chinese players, at the cost of the mod's look.
 2. **No bundled font file.** Stage 2 relies on the system's fonts. A player could add `.otf` files to
    Mei's data folder for more coverage (Ext B and later); shipping Source Han Sans (16.5 MB) is not
    proposed.
