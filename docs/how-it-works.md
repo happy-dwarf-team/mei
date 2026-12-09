@@ -200,8 +200,9 @@ stands a one-character name upright, and two hooks replace the case change:
 | --- | --- |
 | province labels `0x159DA60` | copy, measure, draw |
 | the label fit `0x159E510` | format, measure, icon end |
-| country labels along their curve `0xFD3850`, `0xFD5B70` | draw, character count (letter spacing divides by characters, not bytes), spacing, advance; Mei's `map_upright_block` `0xFD4683` (below) |
-| letter spacing `0xFD7200` | copy, glyph, gap end, last character, vertex count |
+| country labels along their curve `0xFD3850` | draw, character count (letter spacing divides by characters, not bytes), spacing, advance; Mei's `map_upright_block` `0xFD4683` (below) |
+| country labels `0xFD5B70`: letter spacing and glyph count | copy, gap end, last character, glyph |
+| straight labels `0xFD7200` | vertex count |
 | case change of label text `0x14BA7F0`, `0x15503F0` | upper and lower case of ASCII letters only, as in the original (the C runtime's byte-wise change would alter UTF-8 bytes). The original replaces the loop body with a block per byte; Mei hooks both functions whole (mei#61), one call per text |
 
 The curve turns each glyph to its direction at the glyph's place along it, from 0 to 1, and a

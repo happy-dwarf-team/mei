@@ -504,8 +504,9 @@ void popup_icon_end(Cpu& c) noexcept {
 }
 
 // --- the map labels (map_hooks.asm): province labels 0x159DA60, the label fit
-// 0x159E510, country labels along their curve 0xFD3850 and 0xFD5B70, their
-// letter spacing 0xFD7200, and the upper and lower case of label text ---
+// 0x159E510, country labels along their curve 0xFD3850 and their letter spacing
+// and glyph count 0xFD5B70, straight labels 0xFD7200, and the upper and lower case
+// of label text ---
 // The original's shaping of whole labels, its atlas page tags, line breaks and
 // kerning for characters above U+00FF are not ported, as for the UI text.
 
