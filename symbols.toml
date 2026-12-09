@@ -1540,6 +1540,26 @@ memory = "code"
 signature = "void (char* text, uint64_t size)"
 note = "uppers a text in place with the C runtime's toupper up to its first zero or size bytes (map_upper_block is its loop body); the plugin replaces it whole and uppers ASCII only"
 
+[symbol.unit_short_name]
+sha256 = "2FEFE4350FA6D1B2C20BC188E3E913B99C88A721AF458CBC721C562BA334111D"
+size = 16
+build."eu4-1.37.5-steam-win64" = { rva = 0xD46E10 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xD455C0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xD455C0 }
+memory = "code"
+signature = "void* (const void* unit, void* result, int max_length)"
+note = "a unit's name (+0x148) in result, cut to max_length - 3 bytes and '...' when its size (+0x158) is above max_length and max_length is 3 or more (an army's and a navy's virtual function at +0x48); the plugin cuts on whole characters by width"
+
+[symbol.idea_modifier_label]
+sha256 = "B3EB017D17B776321E4D1F28CC0B7AF2A697339ED4187506A36113566CC997FD"
+size = 16
+build."eu4-1.37.5-steam-win64" = { rva = 0x125F570 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x12598E0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x12598E0 }
+memory = "code"
+signature = "void* (void* result, const void* modifier, int level, int max_length)"
+note = "the nation designer's label of an idea's modifier, 'name: value', with the name cut to max_length - 3 bytes and '...' when the last ':' is past max_length; the plugin cuts on whole characters by width"
+
 [symbol.map_upright_block]
 sha256 = "D935676EC99111294D1B32D6C70572ADD94E206627AD2C4CDDE7DCC270D24402"
 size = 11

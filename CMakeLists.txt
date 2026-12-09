@@ -93,8 +93,8 @@ endforeach()
 # Reads plugin.toml, runs `anvil gen` on symbols.toml and settings.toml, builds
 # the DLL and lays out build/plugin/<id>/. Adds mei-check and, with
 # -DEU4_DIR=<game folder>, mei-deploy.
-# The plugin's glue to the original's search, shared with port_tests.
-add_library(port_search STATIC src/game_text.cpp)
+# The plugin's glue to the original's search and the game's short names, shared with port_tests.
+add_library(port_search STATIC src/game_text.cpp src/short_names.cpp)
 target_include_directories(port_search PUBLIC src)
 target_compile_features(port_search PUBLIC cxx_std_20)
 target_link_libraries(port_search PUBLIC unicode_search)
@@ -185,7 +185,8 @@ endforeach()
 # This plugin's own glue: the detours pick the same callers as the original, the
 # localisation import keeps the game's text in UTF-8, and the text blocks decode it.
 add_executable(port_tests tests/port_tests.cpp tests/localisation_tests.cpp tests/text_drawing_tests.cpp
-    tests/cjk_format_tests.cpp tests/settings_notes_tests.cpp tests/glyph_sets_tests.cpp tests/glyph_cells_tests.cpp)
+    tests/cjk_format_tests.cpp tests/settings_notes_tests.cpp tests/glyph_sets_tests.cpp tests/glyph_cells_tests.cpp
+    tests/short_names_tests.cpp)
 target_compile_features(port_tests PRIVATE cxx_std_20)
 target_link_libraries(port_tests PRIVATE port_search port_localisation port_text_drawing port_cjk_format
     port_glyph_sets port_glyph_cells)

@@ -183,6 +183,14 @@ OWN_HOOKS = {
     "upper_ascii_text": (0x14BA7F0, "void (char* text, uint64_t size)",
                          "uppers a text in place with the C runtime's toupper up to its first zero or size bytes "
                          "(map_upper_block is its loop body); the plugin replaces it whole and uppers ASCII only"),
+    "unit_short_name": (0xD46E10, "void* (const void* unit, void* result, int max_length)",
+                        "a unit's name (+0x148) in result, cut to max_length - 3 bytes and '...' when its size "
+                        "(+0x158) is above max_length and max_length is 3 or more (an army's and a navy's "
+                        "virtual function at +0x48); the plugin cuts on whole characters by width"),
+    "idea_modifier_label": (0x125F570, "void* (void* result, const void* modifier, int level, int max_length)",
+                            "the nation designer's label of an idea's modifier, 'name: value', with the name cut "
+                            "to max_length - 3 bytes and '...' when the last ':' is past max_length; the plugin "
+                            "cuts on whole characters by width"),
 }
 # Blocks this plugin replaces that the original leaves alone: Steam address, the block's size, and where it
 # continues, with their names and what they do.
