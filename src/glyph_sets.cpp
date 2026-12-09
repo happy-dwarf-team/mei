@@ -84,7 +84,7 @@ void seal(Set& set) {
         set.records.push_back(*record);
     }
     set.loading_index = {};
-    set.chunks = {};
+    std::vector<std::unique_ptr<std::array<NativeGlyph, 1024>>>().swap(set.chunks);
     set.loading = 0;
     set.sealed.store(true, std::memory_order_release);
 }
