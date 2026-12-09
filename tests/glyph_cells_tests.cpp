@@ -165,6 +165,14 @@ void system_glyph() {
     const auto space = draw_system_glyph(0x3000, CjkLanguage::simplified, 32, false);
     check(space && space->box.width == 0 && space->box.advance > 28, "an ideographic space: no ink, an advance");
     check(!draw_system_glyph(0xD800, CjkLanguage::simplified, 32, false), "no surrogate");
+    // 骨 is one code point with a Simplified, a Traditional and a Japanese shape.
+    const auto sc = draw_system_glyph(0x9AA8, CjkLanguage::simplified, 48, false);
+    const auto tc = draw_system_glyph(0x9AA8, CjkLanguage::traditional, 48, false);
+    const auto ja = draw_system_glyph(0x9AA8, CjkLanguage::japanese, 48, false);
+    std::printf("faces of U+9AA8: %s, %s, %s\n", sc ? sc->face.c_str() : "-", tc ? tc->face.c_str() : "-",
+                ja ? ja->face.c_str() : "-");
+    if (sc && tc && sc->face != tc->face) check(sc->coverage.alpha != tc->coverage.alpha, "骨 in the Traditional face");
+    if (sc && ja && sc->face != ja->face) check(sc->coverage.alpha != ja->coverage.alpha, "骨 in the Japanese face");
     const auto metrics = system_face_metrics(CjkLanguage::simplified, false);
     check(metrics.units_per_em > 0 && metrics.ascent > 0, "the base face's metrics");
 }

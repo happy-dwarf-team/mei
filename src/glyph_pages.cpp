@@ -64,6 +64,7 @@ public:
     std::uint32_t ink = 0xFFFFFF;
     ShelfPacker packer;
     bool full = false;
+    std::string last_face;  // of the last glyph drawn, for the log
 
     bool draw(std::uint32_t scalar, const GlyphLookup& own, NativeGlyph& record) noexcept override {
         const auto start = std::chrono::steady_clock::now();
@@ -74,9 +75,9 @@ public:
         if (logged.fetch_add(1, std::memory_order_relaxed) < kLogged) {
             try {
                 if (drawn)
-                    anvil::Host{}.info("run-time glyph {} on {} ({}x{} at {},{}, advance {}), {} us", scalar_text(scalar),
-                                       path, record.width, record.height, record.x, record.y, record.advance,
-                                       us.count());
+                    anvil::Host{}.info("run-time glyph {} on {} from {} ({}x{} at {},{}, advance {}), {} us",
+                                       scalar_text(scalar), path, last_face, record.width, record.height, record.x,
+                                       record.y, record.advance, us.count());
                 else
                     anvil::Host{}.info("run-time glyph {} on {}: {}", scalar_text(scalar), path,
                                        full ? "the page's strip is full" : "no system font has it");
@@ -117,6 +118,7 @@ private:
         }
         auto glyph = draw_system_glyph(scalar, language, em, bold);
         if (!glyph) return false;
+        last_face = glyph->face;
         if (!glyph->box.width) {  // no ink: only its advance
             record = fit_glyph(glyph->box, 0, 0, reference_ink ? reference : nullptr, reference_ink, line);
             return true;

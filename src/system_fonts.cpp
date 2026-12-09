@@ -6,7 +6,9 @@
 #include <dwrite_2.h>
 #include <wrl/client.h>
 
+#include <algorithm>
 #include <cmath>
+#include <string>
 #include <mutex>
 
 namespace unicode_patch {
@@ -86,6 +88,25 @@ DirectWrite& direct_write() noexcept {
     return dw;
 }
 
+// The font's family name in English (or its first name), as UTF-8.
+std::string family_name(IDWriteFont* font) {
+    ComPtr<IDWriteFontFamily> family;
+    ComPtr<IDWriteLocalizedStrings> names;
+    if (FAILED(font->GetFontFamily(&family)) || FAILED(family->GetFamilyNames(&names))) return {};
+    UINT32 index = 0;
+    BOOL exists = FALSE;
+    if (FAILED(names->FindLocaleName(L"en-us", &index, &exists)) || !exists) index = 0;
+    UINT32 length = 0;
+    if (FAILED(names->GetStringLength(index, &length))) return {};
+    std::wstring wide(length + 1, L'\0');
+    if (FAILED(names->GetString(index, wide.data(), length + 1))) return {};
+    wide.resize(length);
+    const int bytes = WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);
+    std::string utf8(static_cast<std::size_t>(std::max(bytes, 0)), '\0');
+    if (bytes > 0) WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), utf8.data(), bytes, nullptr, nullptr);
+    return utf8;
+}
+
 // DirectWrite's objects are thread-safe; one lock keeps a glyph's calls together.
 std::mutex g_mutex;
 
@@ -136,6 +157,8 @@ std::optional<SystemGlyph> draw_system_glyph(std::uint32_t scalar, CjkLanguage l
             return std::nullopt;
         ComPtr<IDWriteFontFace> face;
         if (FAILED(font->CreateFontFace(&face))) return std::nullopt;
+        SystemGlyph glyph;
+        glyph.face = family_name(font.Get());
         const UINT32 code = scalar;
         UINT16 index = 0;
         if (FAILED(face->GetGlyphIndices(&code, 1, &index)) || index == 0) return std::nullopt;
@@ -145,7 +168,6 @@ std::optional<SystemGlyph> draw_system_glyph(std::uint32_t scalar, CjkLanguage l
         if (FAILED(face->GetDesignGlyphMetrics(&index, 1, &glyph_metrics, FALSE)) || !metrics.designUnitsPerEm)
             return std::nullopt;
         const float size = em * scale;
-        SystemGlyph glyph;
         glyph.box.advance = static_cast<float>(glyph_metrics.advanceWidth) * size / metrics.designUnitsPerEm;
 
         const FLOAT advance = 0;

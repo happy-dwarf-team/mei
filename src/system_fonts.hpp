@@ -9,12 +9,14 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 
 namespace unicode_patch {
 
 struct SystemGlyph {
     InkBox box;         // empty (0 × 0) for a character without ink, such as a space
     Coverage coverage;  // box.width × box.height
+    std::string face;   // the family DirectWrite picked, for the log
 };
 
 // The language's locale and base family: zh-CN Microsoft YaHei, zh-TW Microsoft JhengHei, ja-JP Yu
