@@ -5,7 +5,7 @@ name: workshop-publish
 # once they are attached, which starts this workflow (so does a draft published by
 # hand on GitHub). The steam-workshop environment then waits for the maintainer's
 # approval before anything goes to Steam. The mod gets exactly the plugin folder and
-# the font atlases of that release, checked against their build attestation, so the
+# Mei's fonts of that release, checked against their build attestation, so the
 # Workshop and GitHub serve the same build. The release notes become the Workshop
 # change note, and workshop/description.md the item's description. The Chinese titles
 # and descriptions (workshop.toml) need client mode, which this steamcmd run cannot
@@ -82,7 +82,7 @@ jobs:
           done
 
           # The plugin zip holds mei/ (and the package's SHA256SUMS.txt, which stays
-          # out of the mod); the fonts zip holds the atlases and OFL.txt.
+          # out of the mod); the fonts zip holds Mei's five fonts.
           unzip -q "$dir/mei-windows-x64.zip" -d "$dir/package"
           [ -f "$dir/package/mei/plugin.toml" ] || { echo "::error::mei-windows-x64.zip holds no mei/plugin.toml"; exit 1; }
           rm -rf workshop/anvil workshop/gfx

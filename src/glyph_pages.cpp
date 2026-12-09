@@ -31,10 +31,14 @@ anvil::FunctionHook<LoadSurface> g_load_surface;
 constexpr std::uint32_t kMapInk = 0x100C10;
 // A font whose line is taller than this draws map names.
 constexpr std::int32_t kMapLine = 48;
+// Mei's fonts (stage 2): their folder, and the size their pages are made at. The map page has mips
+// down to an eighth, as far as a cell aligned to 32 keeps whole 4x4 blocks.
+constexpr std::string_view kMeiFonts = "gfx/fonts/mei/";
+constexpr std::uint32_t kMeiSide = 2048, kMeiMapSide = 4096, kMeiMapLevels = 4;
 // The first glyphs drawn and refused are logged; later ones only counted.
 constexpr std::uint64_t kLogged = 20;
 
-std::atomic<std::uint64_t> g_pages{0}, g_strip_bytes{0}, g_full{0}, g_draw_us{0};
+std::atomic<std::uint64_t> g_pages{0}, g_strip_bytes{0}, g_full{0}, g_draw_us{0}, g_mei_pages{0}, g_mei_bytes{0};
 std::atomic<std::uint64_t> g_logged_drawn{0}, g_logged_refused{0}, g_logged_loads{0}, g_other_formats{0};
 
 std::string ascii_lower(std::string_view text) {
@@ -56,6 +60,8 @@ public:
     bool autogen = false;
     std::uint32_t levels = 1, width = 0, height = 0, file_height = 0, align = 4;
     std::optional<std::uint32_t> file_ink;
+    // One of Mei's fonts (stage 2): the whole page is drawn, at the font's size.
+    bool mei = false, mei_map = false;
     // Set at the end of the font's load.
     std::string path;
     FontLine line;
@@ -90,6 +96,25 @@ public:
         return drawn;
     }
 
+    bool draw_byte(std::uint32_t scalar, NativeGlyph& record) noexcept override {
+        if (!mei) return false;
+        struct None final : GlyphLookup {
+            const NativeGlyph* find(std::uint32_t) const noexcept override { return nullptr; }
+        } none;
+        const auto start = std::chrono::steady_clock::now();
+        const bool drawn = draw_glyph(scalar, none, record);
+        const auto us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start);
+        g_draw_us.fetch_add(static_cast<std::uint64_t>(us.count()), std::memory_order_relaxed);
+        if (!drawn && g_logged_refused.fetch_add(1, std::memory_order_relaxed) < kLogged) {
+            try {
+                anvil::Host{}.info("run-time glyph {} on {} (em {}): {}", scalar_text(scalar), path, last_em,
+                                   full ? "the page is full" : (*last_failure ? last_failure : "not uploaded"));
+            } catch (...) {
+            }
+        }
+        return drawn;
+    }
+
 private:
     // The reference glyph's ink box in the system face, per language and em.
     std::optional<InkBox> reference_box;
@@ -102,12 +127,15 @@ private:
         const auto language = translation_language();
         const NativeGlyph* reference = nullptr;
         std::uint32_t reference_of = 0;
-        for (const auto s : reference_scalars())
-            if ((reference = own.find(s)) != nullptr) {
-                reference_of = s;
-                break;
-            }
-        const float em = fit_em(reference, line, system_face_metrics(language, bold));
+        // Mei's own pages are drawn at their font's size (the em is the line height, as the atlases
+        // of Mei 0.9 were); another page's glyphs follow its own.
+        if (!mei)
+            for (const auto s : reference_scalars())
+                if ((reference = own.find(s)) != nullptr) {
+                    reference_of = s;
+                    break;
+                }
+        const float em = mei ? static_cast<float>(line.line_height) : fit_em(reference, line, system_face_metrics(language, bold));
         last_em = em;
         last_failure = "";
         const InkBox* reference_ink = nullptr;
@@ -248,6 +276,7 @@ private:
 // The font being loaded on this thread and the page made meanwhile.
 struct Loading {
     bool active = false;
+    bool mei = false, mei_map = false;
     std::shared_ptr<Page> page;
 };
 thread_local Loading t_loading;
@@ -264,6 +293,36 @@ HRESULT create_texture(IDirect3DDevice9* device, UINT width, UINT height, UINT m
     }
     D3DCAPS9 caps{};
     const UINT max_height = SUCCEEDED(device->GetDeviceCaps(&caps)) ? caps.MaxTextureHeight : 0;
+    if (loading.mei) {
+        // Mei's font: a 4x4 file whose page is made whole, every glyph drawn on it (stage 2).
+        const UINT side = std::min({loading.mei_map ? kMeiMapSide : kMeiSide, static_cast<UINT>(caps.MaxTextureWidth),
+                                    max_height});
+        const UINT levels = loading.mei_map ? kMeiMapLevels : 1;
+        if (side >= 256) {
+            const auto hr = g_create_texture.next(device, side, side, levels, usage & ~D3DUSAGE_AUTOGENMIPMAP,
+                                                  d3d_format, pool, out);
+            D3DSURFACE_DESC desc{};
+            if (SUCCEEDED(hr) && *out && SUCCEEDED((*out)->GetLevelDesc(0, &desc)) && desc.Format == d3d_format) {
+                auto page = std::make_shared<Page>();
+                page->texture = *out;
+                page->format = *format;
+                page->pool = pool;
+                page->levels = (*out)->GetLevelCount();
+                page->width = desc.Width;
+                page->height = desc.Height;
+                page->align = page->levels > 1 ? 32 : 4;
+                page->mei = true;
+                page->mei_map = loading.mei_map;
+                loading.page = std::move(page);
+                return hr;
+            }
+            if (SUCCEEDED(hr) && *out) {
+                (*out)->Release();
+                *out = nullptr;
+            }
+        }
+        return g_create_texture.next(device, width, height, mips, usage, d3d_format, pool, out);
+    }
     const bool autogen = (usage & D3DUSAGE_AUTOGENMIPMAP) != 0;
     const bool mipped = autogen || mips != 1;
     // A page of at most 1024 rows (the game's own are 256 to 1024) gets the smaller strip.
@@ -307,6 +366,34 @@ HRESULT load_surface(IDirect3DSurface9* target, const PALETTEENTRY* target_palet
     if (FAILED(target->GetDesc(&desc)) || desc.Format != source_format ||
         static_cast<std::uint32_t>(source_format) != static_cast<std::uint32_t>(page.format))
         return pass();
+    if (page.mei) {
+        // Mei's page: its file has nothing on it, so the whole level is cleared, and with level 0
+        // the levels the file does not have.
+        try {
+            const auto clear = [&](IDirect3DSurface9* surface, UINT w, UINT h) {
+                const auto pitch = cell_pitch(page.format, w);
+                std::vector<std::uint8_t> zeros(pitch * cell_rows(page.format, h));
+                const RECT whole{0, 0, static_cast<LONG>(w), static_cast<LONG>(h)};
+                return g_load_surface.next(surface, nullptr, nullptr, zeros.data(), source_format,
+                                           static_cast<UINT>(pitch), nullptr, &whole, filter, 0);
+            };
+            const auto hr = clear(target, desc.Width, desc.Height);
+            if (desc.Width == page.width && desc.Height == page.height)
+                for (UINT level = 1; level < page.levels; ++level) {
+                    IDirect3DSurface9* surface = nullptr;
+                    D3DSURFACE_DESC level_desc{};
+                    if (FAILED(page.texture->GetSurfaceLevel(level, &surface)) || !surface) continue;
+                    if (SUCCEEDED(surface->GetDesc(&level_desc))) clear(surface, level_desc.Width, level_desc.Height);
+                    surface->Release();
+                }
+            if (FAILED(hr) && g_logged_loads.fetch_add(1, std::memory_order_relaxed) < kLogged)
+                anvil::Host{}.info("Mei's page {}x{} was not cleared: 0x{:08X}", desc.Width, desc.Height,
+                                   static_cast<std::uint32_t>(hr));
+            return hr;
+        } catch (...) {
+            return pass();
+        }
+    }
     if (source_rect->left != 0 || source_rect->top != 0 || source_rect->right <= 0 || source_rect->bottom <= 0)
         return pass();
     const auto file_width = static_cast<UINT>(source_rect->right), file_height = static_cast<UINT>(source_rect->bottom);
@@ -349,9 +436,11 @@ bool load_glyph_pages(anvil::Host& host) {
     }
 }
 
-void begin_font_page() noexcept {
+void begin_font_page(std::string_view path) noexcept {
     t_loading.active = true;
     t_loading.page.reset();
+    t_loading.mei = path.starts_with(kMeiFonts);
+    t_loading.mei_map = t_loading.mei && path.substr(kMeiFonts.size()) == "map";
 }
 
 std::shared_ptr<GlyphSource> end_font_page(std::string_view path, FontLine line) noexcept {
@@ -361,15 +450,24 @@ std::shared_ptr<GlyphSource> end_font_page(std::string_view path, FontLine line)
     try {
         page->path = std::string(path);
         page->line = line;
-        page->map = line.line_height > kMapLine;
         const auto lower = ascii_lower(path);
         page->bold = lower.find("bold") != std::string::npos;
-        page->ink = page->map ? page->file_ink.value_or(kMapInk) : 0xFFFFFF;
+        if (page->mei) {
+            // Mei's map page is black, as the map shader takes the page's colour for the names'.
+            page->map = page->mei_map;
+            page->ink = page->map ? 0x000000 : 0xFFFFFF;
+            g_mei_pages.fetch_add(1, std::memory_order_relaxed);
+            g_mei_bytes.fetch_add(cell_pitch(page->format, page->width) * cell_rows(page->format, page->height),
+                                  std::memory_order_relaxed);
+        } else {
+            page->map = line.line_height > kMapLine;
+            page->ink = page->map ? page->file_ink.value_or(kMapInk) : 0xFFFFFF;
+            g_pages.fetch_add(1, std::memory_order_relaxed);
+            g_strip_bytes.fetch_add(cell_pitch(page->format, page->width) *
+                                        cell_rows(page->format, page->height - page->file_height),
+                                    std::memory_order_relaxed);
+        }
         page->packer = ShelfPacker(page->width, page->file_height, page->height, page->align);
-        g_pages.fetch_add(1, std::memory_order_relaxed);
-        g_strip_bytes.fetch_add(cell_pitch(page->format, page->width) *
-                                    cell_rows(page->format, page->height - page->file_height),
-                                std::memory_order_relaxed);
         return page;
     } catch (...) {
         return nullptr;
@@ -378,10 +476,12 @@ std::shared_ptr<GlyphSource> end_font_page(std::string_view path, FontLine line)
 
 std::string glyph_pages_summary() {
     const auto usage = glyph_set_usage();
-    return std::format("run-time glyphs ({}): {} pages with a strip ({} KiB of level 0), {} glyphs drawn from system "
-                       "fonts and {} refused in {} ms, {} pages full, {} pages in other formats",
-                       language_name(translation_language()), g_pages.load(), g_strip_bytes.load() / 1024, usage.drawn,
-                       usage.refused, g_draw_us.load() / 1000, g_full.load(), g_other_formats.load());
+    return std::format("run-time glyphs ({}): {} pages with a strip ({} KiB of level 0), {} of Mei's fonts ({} KiB of "
+                       "level 0, {} of their 256 glyphs drawn), {} glyphs drawn from system fonts and {} refused in {} "
+                       "ms, {} pages full, {} pages in other formats",
+                       language_name(translation_language()), g_pages.load(), g_strip_bytes.load() / 1024,
+                       g_mei_pages.load(), g_mei_bytes.load() / 1024, usage.byte_glyphs, usage.drawn, usage.refused,
+                       g_draw_us.load() / 1000, g_full.load(), g_other_formats.load());
 }
 
 }  // namespace unicode_patch

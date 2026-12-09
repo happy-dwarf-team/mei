@@ -2,39 +2,29 @@
 
 #include <windows.h>
 
-#include <array>
 #include <atomic>
 #include <filesystem>
 #include <format>
 #include <string_view>
-#include <utility>
 
 #include "symbols.gen.hpp"
 
 #include "engine_string.hpp"
+#include "glyph_cells.hpp"
 #include "localisation.hpp"
 
 namespace unicode_patch {
 namespace {
 
-// The game's fonts and the size of Mei's atlas for each, as the original maps them
-// (upstream src/font_assets.cpp player_font_path).
-constexpr std::array<std::pair<std::string_view, std::string_view>, 24> kFonts{{
-    {"Arial12", "ui-14"},  {"Arial12_bold", "ui-14"},     {"garamond_12", "ui-14"},   {"garamond_14", "ui-14"},
-    {"garamond_14_bold", "ui-14"}, {"garamond_16", "ui-16"}, {"garamond_16_bold", "ui-16"}, {"garamond_24", "ui-24"},
-    {"Mapfont", "map"},    {"standard", "ui-14"},         {"standard_18", "ui-14"},   {"standard_22", "ui-14"},
-    {"tahoma_20_bold", "ui-14"}, {"tahoma_60", "map"},    {"vic_18", "ui-16"},        {"vic_18_grey", "ui-16"},
-    {"vic_18s", "ui-16"},  {"vic_22", "ui-18"},           {"vic_22_bl", "ui-18"},     {"vic_22s", "ui-18"},
-    {"vic_29", "ui-24"},   {"vic_29s", "ui-24"},          {"vic_36", "ui-24"},        {"vic_36s", "ui-24"},
-}};
 constexpr std::string_view kPrefix = "gfx/fonts/";
 constexpr std::string_view kMei = "gfx/fonts/mei/";
 
 sym::Types::resolve_resource::Pointer g_resolve = nullptr;
 sym::Types::assign_editor_prefix::Pointer g_assign = nullptr;
 std::filesystem::path g_game_dir;
+bool g_mod_fonts = false;
 
-std::atomic<std::uint32_t> g_replaced{0}, g_kept{0}, g_unavailable{0}, g_vanilla{0}, g_before_localisation{0};
+std::atomic<std::uint32_t> g_replaced{0}, g_kept{0}, g_unavailable{0}, g_vanilla{0}, g_before_localisation{0}, g_mods{0};
 
 std::filesystem::path utf8_path(std::string_view text) {
     return std::filesystem::path(std::u8string(text.begin(), text.end()));
@@ -57,13 +47,21 @@ bool game_font(std::string_view path) {
 
 void redirect(eu4unicode::EngineString* path) {
     const std::string_view requested(path->data(), static_cast<std::size_t>(path->size));
-    if (!requested.starts_with(kPrefix)) return;
+    if (!requested.starts_with(kPrefix) || requested.starts_with(kMei)) return;
     const auto name = requested.substr(kPrefix.size());
-    std::string_view atlas;
-    for (const auto& [font, size] : kFonts)
-        if (name == font) atlas = size;
-    if (atlas.empty()) return;
-    if (!game_font(requested)) {
+    const bool own = game_font(requested);
+    // A mod's font stays unless the player has Mei draw those too (mod_fonts), and then only
+    // with a CJK translation: a Korean pack that draws Hangul from Latin-1 pairs has none.
+    if (!own && !g_mod_fonts) {
+        if (!mei_font_for(name, false).empty()) ++g_kept;
+        return;
+    }
+    const auto atlas = mei_font_for(name, !own);
+    if (atlas.empty()) {
+        if (!own) ++g_kept;
+        return;
+    }
+    if (!own && !cjk_translation()) {
         ++g_kept;
         return;
     }
@@ -76,12 +74,12 @@ void redirect(eu4unicode::EngineString* path) {
     }
     const std::string replacement = std::string(kMei) + std::string(atlas);
     if (!g_resolve((replacement + ".fnt").c_str())) {
-        // The atlases come with Mei's mod; a plugin installed without it has none.
+        // The fonts come with Mei's mod; a plugin installed without it has none.
         if (g_unavailable++ == 0) anvil::Host{}.warn("Mei's fonts are not in the game's files ({}); is Mei's mod enabled?", kMei);
         return;
     }
     g_assign(path, replacement.data(), replacement.size());
-    ++g_replaced;
+    ++(own ? g_replaced : g_mods);
 }
 
 }  // namespace
@@ -97,7 +95,8 @@ void redirect_font(void* font) noexcept {
     }
 }
 
-bool load_font_redirect(anvil::Host& host) {
+bool load_font_redirect(anvil::Host& host, bool mod_fonts) {
+    g_mod_fonts = mod_fonts;
     wchar_t exe[MAX_PATH]{};
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     g_game_dir = std::filesystem::path(exe).parent_path();
@@ -108,11 +107,12 @@ bool load_font_redirect(anvil::Host& host) {
 
 std::string font_redirect_summary() {
     const auto cjk = localisation_counts().cjk;
-    return std::format("Mei's fonts: {} font paths replaced, {} of mods kept, {} of the game kept ({}){}{}", g_replaced.load(),
-                       g_kept.load(), g_vanilla.load(),
+    return std::format("Mei's fonts: {} font paths replaced, {} of mods kept, {} of the game kept ({}){}{}{}",
+                       g_replaced.load(), g_kept.load(), g_vanilla.load(),
                        cjk_translation() ? std::format("a CJK translation: {} values", cjk)
                                          : std::format("no CJK translation: {} values with CJK characters", cjk),
-                       g_unavailable ? std::format(", {} not replaced (no atlases)", g_unavailable.load()) : "",
+                       g_mod_fonts ? std::format(", {} of mods drawn by Mei (mod_fonts)", g_mods.load()) : "",
+                       g_unavailable ? std::format(", {} not replaced (no fonts)", g_unavailable.load()) : "",
                        g_before_localisation ? std::format(", {} asked for before the localisation", g_before_localisation.load())
                                              : "");
 }

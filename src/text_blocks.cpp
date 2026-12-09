@@ -13,10 +13,12 @@
 // without them a Chinese paragraph has no place to wrap.
 #include "text_blocks.hpp"
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <format>
+#include <optional>
 
 #include <windows.h>
 
@@ -90,7 +92,7 @@ std::uintptr_t glyph(std::uintptr_t table, const Glyph& g) noexcept {
             if (const auto* drawn = draw_glyph(fonts_table, g.scalar)) return reinterpret_cast<std::uintptr_t>(drawn);
     }
     const auto native = at<std::uintptr_t>(table + g.index * 8);
-    // A font without this glyph (Mei's atlases have no Š, š, Ž, ž or Ÿ) draws its plain
+    // A font without this glyph (Mei 0.9's atlases had no Š, š, Ž, ž or Ÿ) draws its plain
     // letter, as the game's own conversion to Windows-1252 would have written it.
     if (native == 0)
         if (const auto plain = plain_letter(g.scalar)) return at<std::uintptr_t>(table + plain * 8);
@@ -816,18 +818,36 @@ void destroy_font_table(void* table) noexcept {
     g_destroy_font.next(table);
 }
 
+// A font whose file has no glyphs (one of Mei's, stage 2) gets its 256 from its page's source,
+// in records of the game's allocator as the loader makes them, so the game frees them with the
+// font. Before its 'A' is stored: until then the font is known by its table.
+void fill_byte_glyphs(std::uintptr_t font) noexcept {
+    auto* const table = reinterpret_cast<void**>(font + 0x120);
+    std::array<std::optional<NativeGlyph>, 256> glyphs;
+    for (std::uint32_t id = 0; id <= 0xFF; ++id)
+        if (!table[id]) glyphs[id] = byte_glyph(table, id, byte_scalar(id));
+    for (std::uint32_t id = 0; id <= 0xFF; ++id) {
+        if (!glyphs[id]) continue;
+        auto* record = g.engine_new(sizeof(NativeGlyph));
+        if (!record) break;
+        std::memcpy(record, &*glyphs[id], sizeof(NativeGlyph));
+        table[id] = record;
+    }
+    bind_glyph_font(table);
+}
+
 // The font loader's entry (0x15953C0): Mei's fonts take the place of the game's first
-// (fonts.cpp), a page it makes gets a strip for glyphs from system fonts (glyph_pages.cpp),
-// and once the font has loaded its page's set is sealed.
+// (fonts.cpp), a page it makes gets a strip for glyphs from system fonts, or, for one of Mei's,
+// is made whole (glyph_pages.cpp), and once the font has loaded its page's set is sealed.
 anvil::HookOf<sym::load_font_atlas> g_load_font;
 bool g_redirect = false;
 bool g_system_glyphs = false;
 
 void load_font(void* font) noexcept {
     if (g_redirect) redirect_font(font);
-    if (g_system_glyphs) begin_font_page();
-    g_load_font.next(font);
     const auto address = reinterpret_cast<std::uintptr_t>(font);
+    if (g_system_glyphs) begin_font_page(engine_text(address + 0xE0));
+    g_load_font.next(font);
     const auto table = reinterpret_cast<void* const*>(address + 0x120);
     if (g_system_glyphs) {
         try {
@@ -838,12 +858,13 @@ void load_font(void* font) noexcept {
         }
     }
     seal_glyph_font(table);
+    if (g_system_glyphs && !table[0x41]) fill_byte_glyphs(address);
 }
 
 }  // namespace
 
 std::size_t load_font_loader(anvil::Host& host, std::vector<anvil::Change>& changes, bool redirect,
-                             bool system_glyphs) {
+                             bool system_glyphs, bool mod_fonts) {
     const auto address = [&](const auto& symbol) { return reinterpret_cast<std::uintptr_t>(host.address(symbol)); };
     g.font_allocate = address(sym::font_allocate);
     g.font_duplicate = address(sym::font_duplicate);
@@ -859,8 +880,9 @@ std::size_t load_font_loader(anvil::Host& host, std::vector<anvil::Change>& chan
     changes.push_back(host.replace_block(sym::font_allocate_block, font_allocate));
     changes.push_back(host.replace_block(sym::font_store_block, font_store));
     host.hook(g_destroy_font, sym::destroy_font_table, destroy_font_table);
-    g_redirect = redirect && load_font_redirect(host);
     g_system_glyphs = system_glyphs && load_glyph_pages(host);
+    // Mei's fonts have no glyphs of their own: without run-time glyphs the game keeps its fonts.
+    g_redirect = redirect && g_system_glyphs && load_font_redirect(host, mod_fonts);
     host.hook(g_load_font, sym::load_font_atlas, load_font);
     return changes.size() - start + 2 + (g_system_glyphs ? 2 : 0);
 }

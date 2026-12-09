@@ -177,6 +177,32 @@ void system_glyph() {
     check(metrics.units_per_em > 0 && metrics.ascent > 0, "the base face's metrics");
 }
 
+void mei_fonts() {
+    check(byte_scalar(0x41) == 0x41 && byte_scalar(0x20) == 0x20 && byte_scalar(0xE9) == 0xE9, "Latin-1 as it is");
+    check(byte_scalar(0x80) == 0x20AC && byte_scalar(0x99) == 0x2122 && byte_scalar(0x9F) == 0x178,
+          "0x80-0x9F as Windows-1252");
+    check(!byte_scalar(0x81) && !byte_scalar(0x1F) && !byte_scalar(0x7F) && !byte_scalar(0x100),
+          "no character for a control byte or a hole in Windows-1252");
+    std::uint32_t drawn = 0;
+    for (std::uint32_t id = 0; id <= 0xFF; ++id) drawn += byte_scalar(id) != 0;
+    check(drawn == 95 + 27 + 96, "218 of the 256 draw a character");
+
+    check(mei_font_for("vic_22", false) == "ui-18" && mei_font_for("Mapfont", false) == "map" &&
+              mei_font_for("garamond_12", false) == "ui-14" && mei_font_for("vic_36s", false) == "ui-24",
+          "the game's fonts as the original maps them");
+    check(mei_font_for("zh-hans-18", false).empty() && mei_font_for("vic_22x", false).empty(),
+          "another name only for a mod's font");
+    check(mei_font_for("zh-hans-18", true) == "ui-18" && mei_font_for("zh-hans-12", true) == "ui-14" &&
+              mei_font_for("Trad-zh-16", true) == "ui-16" && mei_font_for("Trad-zh-24", true) == "ui-24",
+          "a mod's font by the number in its name");
+    check(mei_font_for("zh-hans-map", true) == "map" && mei_font_for("Trad-zh-MAP", true) == "map" &&
+              mei_font_for("cn_60", true) == "map",
+          "a mod's map font by name or size");
+    check(mei_font_for("vic_22", true) == "ui-18", "a mod's font with a game font's name maps as the game's");
+    check(mei_font_for("chinese", true).empty() && mei_font_for("", true).empty(), "no number: none");
+    check(mei_font_for("cn_20_bold", true) == "ui-18", "the last number in the name");
+}
+
 }  // namespace
 
 int glyph_cells_tests() {
@@ -187,5 +213,6 @@ int glyph_cells_tests() {
     metrics();
     languages();
     system_glyph();
+    mei_fonts();
     return g_failures;
 }

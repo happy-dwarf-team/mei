@@ -163,6 +163,12 @@ Chinese save name) is filled in.
 
 ## Stage 2: Mei's fonts drawn at run time (`feat`)
 
+Built: `bundled_fonts` with `system_glyphs`, and `mod_fonts`
+([how-it-works.md](how-it-works.md#how-a-missing-character-is-drawn)). As built, the map page has 4
+levels (a cell aligned to 32 keeps whole blocks down to the fourth) and every glyph of Mei's pages
+takes the font's size as its em, as the atlases did, instead of a reference glyph. The game makes
+its device with `Direct3DCreate9Ex`, so the pages keep their glyphs across a device reset.
+
 - Where Mei today points a game font at one of its five atlases, it points it at one of five small fonts
   of the same sizes in Mei's mod: a `.fnt` with the line height and base and no glyphs, and a 4×4 page.
   Its page is made 2048×2048 (map: 4096×4096) DXT5 by stage 1's hooks, and after the `.fnt` is read Mei
@@ -240,7 +246,8 @@ menu.
    fonts, so with the rule "a mod's fonts stay" stages 3 and 4 change nothing for their players: only
    stage 1's missing glyphs reach them. With the setting on, Mei draws those fonts too, with stage 2's
    mechanism, picking the size from the font's name: sharp text at any UI scale and distance-field
-   names for Simplified and Traditional Chinese players, at the cost of the mod's look.
+   names for Simplified and Traditional Chinese players, at the cost of the mod's look. Built in
+   stage 2 as `mod_fonts`.
 2. **No bundled font file.** Stage 2 relies on the system's fonts. A player could add `.otf` files to
    Mei's data folder for more coverage (Ext B and later); shipping Source Han Sans (16.5 MB) is not
    proposed.

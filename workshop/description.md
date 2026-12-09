@@ -40,7 +40,6 @@ Still stuck? Leave a comment below (see "Something's wrong. Where do I ask?" in 
 ![](https://anvil.happydwarf.dev/workshop/mei-extra1.png)
 
 - **IME:** no real IME was used. The tests sent finished text to the window, so the candidate window and the text you are still composing were not checked.
-- **Japanese kanji** in Mei's own fonts take their Simplified Chinese shapes (Source Han Sans SC).
 
 [![](https://anvil.happydwarf.dev/workshop/mei-docs.png)](https://anvil.happydwarf.dev/plugins/mei/) [![](https://anvil.happydwarf.dev/workshop/mei-github.png)](https://github.com/happy-dwarf-team/mei)
 
@@ -80,7 +79,6 @@ I am, in fact, a happy dwarf myself.
 
 **VulonLok** ([EU4 Unicode Patch](https://github.com/YozoraTempest/EU4-Unicode-Patch), MIT) for the text, search and input logic, built unchanged from their source. Thank you!
 **Anvil** for letting a dwarf into the forge.
-**Source Han Sans** by Adobe (SIL Open Font Licence 1.1) for the fonts.
 Mei's own code is MIT. Not affiliated with Paradox Interactive.
 
 [![](https://anvil.happydwarf.dev/workshop/collection-en.png)](https://steamcommunity.com/sharedfiles/filedetails/?id=3833899418)

@@ -11,6 +11,11 @@
 // The page then becomes its font's glyph source (glyph_sets.hpp): a character the text blocks find
 // in no set is drawn by DirectWrite (system_fonts.hpp), packed into the strip and uploaded in the
 // page's format (A8R8G8B8, DXT3 or DXT5), with its mips.
+//
+// Stage 2: Mei's fonts (gfx/fonts/mei/, fonts.hpp) are a .fnt without glyphs and a 4x4 page. Their
+// page is made whole instead (2048x2048, the map's 4096x4096 with 4 levels) and cleared; the
+// font's 256 glyphs are drawn when it has loaded (text_blocks.cpp) and the rest on first sight,
+// at the font's size, in the shapes of the translation's language.
 #pragma once
 
 #include "glyph_cells.hpp"
@@ -29,7 +34,7 @@ bool load_glyph_pages(anvil::Host& host);
 // Around the font's load: a page the loader makes meanwhile gets a strip; afterwards its source,
 // or null when the load made no page (the texture manager had it, or its format has no encoder).
 // `path` is the font's file (font+0xE0) and `line` its line height and base.
-void begin_font_page() noexcept;
+void begin_font_page(std::string_view path) noexcept;
 std::shared_ptr<GlyphSource> end_font_page(std::string_view path, FontLine line) noexcept;
 // One log line: pages with a strip, glyphs drawn and refused, the time spent drawing.
 std::string glyph_pages_summary();

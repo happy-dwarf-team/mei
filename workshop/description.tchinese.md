@@ -40,7 +40,6 @@ Mei 還讓存檔名保留原文（如 `奧斯曼1444_11_11.eu4`），Steam 好�
 ![](https://anvil.happydwarf.dev/workshop/mei-tchinese-extra1.png)
 
 - **輸入法：** 沒有用真實的輸入法測試。測試時直接向視窗傳送已完成的文字，所以候選視窗和正在組字的內容尚未測試。
-- Mei 自帶字型中的**日文漢字**採用簡體中文字形（思源黑體 SC）。
 
 [![](https://anvil.happydwarf.dev/workshop/mei-tchinese-docs.png)](https://anvil.happydwarf.dev/plugins/mei/) [![](https://anvil.happydwarf.dev/workshop/mei-tchinese-github.png)](https://github.com/happy-dwarf-team/mei)
 
@@ -80,7 +79,6 @@ Mei 是在遊戲內執行的真正程式，不只是一堆文字檔。Anvil 確�
 
 **VulonLok**（[EU4 Unicode Patch](https://github.com/YozoraTempest/EU4-Unicode-Patch)，MIT 授權）：文字、搜尋和輸入的邏輯都來自原作者，從其原始碼原樣建置。衷心感謝！
 **Anvil** 讓矮人走進了鐵匠鋪。
-**思源黑體**（Source Han Sans，Adobe，SIL 開放字型授權 1.1）提供字型。
 Mei 自己的程式碼採用 MIT 授權。本專案與 Paradox Interactive 無關。
 
 [![](https://anvil.happydwarf.dev/workshop/collection-tchinese.png)](https://steamcommunity.com/sharedfiles/filedetails/?id=3833899418)

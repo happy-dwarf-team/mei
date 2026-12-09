@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace unicode_patch {
@@ -120,5 +121,15 @@ NativeGlyph fit_glyph(const InkBox& box, std::uint32_t x, std::uint32_t y, const
 
 // The characters a page's own glyphs can be a reference for, most used first.
 std::span<const std::uint32_t> reference_scalars() noexcept;
+
+// Stage 2: the character a font's glyph `id` (0-255) draws, as the game's fonts hold them: Latin-1,
+// and at 0x80-0x9F Windows-1252. 0 for a control character or a byte Windows-1252 leaves out.
+std::uint32_t byte_scalar(std::uint32_t id) noexcept;
+
+// Stage 2: which of Mei's fonts (ui-14, ui-16, ui-18, ui-24, map) takes the place of a font whose
+// file is `name` (gfx/fonts/<name>.fnt). The game's own 24 as the original maps them; a
+// translation mod's (`mod`) by its name too, else by the last number in it (zh-hans-18 → ui-18,
+// Trad-zh-12 → ui-14, *map* or a number above 40 → map). Empty when none fits.
+std::string_view mei_font_for(std::string_view name, bool mod) noexcept;
 
 }  // namespace unicode_patch

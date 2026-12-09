@@ -69,11 +69,6 @@ target_link_libraries(fontpack PRIVATE font_atlas_assets)
 set_target_properties(font_atlas_assets fontpack PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 target_compile_options(font_atlas_assets PRIVATE /utf-8 /EHsc)
 target_compile_options(fontpack PRIVATE /utf-8 /EHsc)
-# Mei's bundled atlases (fonts/README.md): the same layout from the pinned open font only.
-add_executable(meifonts tools/meifonts.cpp)
-target_link_libraries(meifonts PRIVATE font_atlas_assets)
-set_target_properties(meifonts PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
-target_compile_options(meifonts PRIVATE /W4 /utf-8 /EHsc)
 
 # The Steam Rich Presence text as UTF-8 (Steam only; the GOG builds have no such call).
 add_library(native_steam_presence STATIC ${UPSTREAM}/src/native_steam_presence.cpp)
@@ -166,8 +161,8 @@ target_link_libraries(mei PRIVATE port_search port_localisation port_text_drawin
     port_name_order)
 
 # The release package (`cmake --install build --component plugin --prefix dist/package`):
-# mei/ as Anvil loads it, with the licences of the code it holds. Mei's fonts are built
-# apart (tools/build-fonts.ps1) and go to the Workshop mod's gfx/fonts/mei/.
+# mei/ as Anvil loads it, with the licences of the code it holds. Mei's fonts are written
+# apart (tools/mei-seed-fonts.py) and go to the Workshop mod's gfx/fonts/mei/.
 install(TARGETS mei RUNTIME DESTINATION mei COMPONENT plugin)
 install(FILES plugin.toml symbols.toml settings.toml LICENSE DESTINATION mei COMPONENT plugin)
 install(DIRECTORY translations DESTINATION mei COMPONENT plugin FILES_MATCHING PATTERN "*.toml")

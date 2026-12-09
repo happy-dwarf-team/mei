@@ -9,7 +9,7 @@ feature works is in [how-it-works.md](how-it-works.md).
 - In the EU4 engine lab, on one development machine, in a junction copy of the game.
 - A private game profile (`-userdir`), so the player's own profile stayed unchanged.
 - Tongs drove the game and read the interface. Mei's default settings unless a row says otherwise.
-- Mei's five font atlases in a local mod (`gfx/fonts/mei/`) where the row names Mei's fonts.
+- Mei's five fonts (`tools/mei-seed-fonts.py`) in a local mod (`gfx/fonts/mei/`) where the row names Mei's fonts.
 
 Unit tests: `ctest` passes 16 of 16 (Release, MSVC 2022). They are the original's tests (UTF-8,
 EU4DLL escapes, script signature, editor, search, pinyin, YAML, Rich Presence, colour stripping,
