@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <array>
+#include <climits>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
@@ -37,6 +38,7 @@
 #include "native_steam_presence.hpp"
 #include "script_lexer.hpp"
 #include "settings_notes.hpp"
+#include "short_names.hpp"
 #include "text_blocks.hpp"
 #include "text_input.hpp"
 #include "search_resources.hpp"
@@ -91,6 +93,38 @@ void* on_colorless_text(const void* source, void* target) noexcept {
                                                 static_cast<eu4unicode::EngineString*>(target));
 }
 void colour_warning(const char* message) { anvil::Host{}.warn("{}", message); }
+
+// A unit's short name and the nation designer's idea labels: the game cuts them by bytes,
+// which splits a UTF-8 character (short_names.hpp). The game makes the whole text, as it
+// does for a name that fits, and Mei cuts it on whole characters by width.
+anvil::HookOf<sym::unit_short_name> g_unit_name;
+anvil::HookOf<sym::idea_modifier_label> g_idea_label;
+
+std::string_view engine_text(const void* value) {
+    const auto* s = static_cast<const eu4unicode::EngineString*>(value);
+    return {s->data(), static_cast<std::size_t>(s->size)};
+}
+
+void* on_unit_short_name(const void* unit, void* result, int max_length) noexcept {
+    void* output = g_unit_name.next(unit, result, INT_MAX);
+    try {
+        if (const auto cut = unicode_patch::short_unit_name(engine_text(output), max_length))
+            g_assign_text(output, cut->data(), cut->size());
+    } catch (...) {
+        // The whole name stays.
+    }
+    return output;
+}
+
+void* on_idea_label(void* result, const void* modifier, int level, int max_length) noexcept {
+    void* output = g_idea_label.next(result, modifier, level, INT_MAX);
+    try {
+        if (const auto cut = unicode_patch::short_idea_label(engine_text(output), max_length))
+            g_assign_text(output, cut->data(), cut->size());
+    } catch (...) {
+    }
+    return output;
+}
 
 // Save names: the game turns a save's name into Latin letters (transliterate_save_path),
 // so a Chinese country's default save became aaa1444_11_11.eu4. As in the original, the calls
@@ -226,6 +260,10 @@ struct UnicodePatch : anvil::Plugin {
         eu4unicode::native_color_log = &colour_warning;
         host.hook(g_colorless, sym::construct_colorless_text, on_colorless_text);
         host.info("colour stripping by character: 1 hook");
+        g_assign_text = host.function(sym::assign_editor_prefix);
+        host.hook(g_unit_name, sym::unit_short_name, on_unit_short_name);
+        host.hook(g_idea_label, sym::idea_modifier_label, on_idea_label);
+        host.info("unit names and idea labels cut on whole characters: 2 hooks");
     }
 
     void load_save_names(anvil::Host& host) {

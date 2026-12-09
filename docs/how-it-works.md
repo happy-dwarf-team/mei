@@ -38,6 +38,7 @@ that needs the author's agreement.
 | [Script and save lexer](#how-scripts-and-saves-keep-eu4dll-names) | `utf8_scripts`, with `utf8_localization` | 5 hooks |
 | [Text drawing and line breaks](#how-text-is-drawn-and-wrapped) | with `utf8_localization` | 36 blocks, 3 line break blocks |
 | [Colour stripping](#how-colour-markers-are-stripped) | with `utf8_localization` | 1 hook |
+| [Unit names and idea labels](#how-short-names-are-cut) | with `utf8_localization` | 2 hooks |
 | [Font loader](#how-cjk-fonts-load) | with `utf8_localization` | the U+10FFFF limit, the 64 MiB texture limit, 3 blocks, 2 hooks, the glyph sets |
 | [Mei's fonts](#how-cjk-fonts-load) | `bundled_fonts`, with `utf8_localization` | the font loader's entry, 5 atlases (`tools/meifonts.cpp`, `tools/build-fonts.ps1`) |
 | [Missing characters from system fonts](#how-a-missing-character-is-drawn) | `system_glyphs`, with `utf8_localization` | 2 imports of `d3dx9_43.dll` while a font loads |
@@ -63,9 +64,11 @@ typo in long pinyin, optional fuzzy pinyin.
 | 10 × `search_lower_call_*`, 9 × `search_unaccent_call_*` | lower-case search keys and strip Latin-1 accents in place, which breaks UTF-8 | NOPs, as in the original; the original's matching ignores case and accents itself |
 
 The original's search rejects text that is not UTF-8. Without the localisation import the game's
-names are Windows-1252, and the typed query always is. So `src/game_text.cpp` decodes text that is
-not valid UTF-8 as Windows-1252 before it reaches the original's code. Valid UTF-8, such as an
-imported name, passes unchanged.
+names are Windows-1252, and the typed query always is. A text can also mix both: a save of another
+patch keeps European characters as single bytes and the rest in UTF-8 (匈雅提·亚诺什 with a
+single-byte ·). So `src/game_text.cpp` reads the text character by character before it reaches the
+original's code: a valid UTF-8 sequence stays, any other byte is decoded as Windows-1252, as the text
+blocks draw it. Valid UTF-8, such as an imported name, passes unchanged.
 
 The two boxes the original leaves to the game:
 
@@ -172,6 +175,23 @@ or broken text: mercenary company names, institution tooltips, the game set-up's
 
 As in the original (v0.1.16, `native_color_strip.cpp`), Mei replaces the function: whole markers go,
 every other byte stays, and single-byte markers of the game's own text go too.
+
+## How short names are cut
+
+The game cuts two texts to fit a box by bytes, at `max_length - 3` and "...": a unit's name in the
+unit lists and the label of an idea's modifier in the nation designer. In UTF-8 the cut can fall inside
+a character, whose first bytes then drew as Windows-1252 letters ("å†..."), and a European name in
+UTF-8 came out shorter than in Windows-1252, one column per extra byte.
+
+| Symbol | The game | Mei |
+| --- | --- | --- |
+| `unit_short_name` `0xD46E10` | an army's or a navy's name (the virtual function at +0x48), cut when it has more bytes than `max_length` | the game's whole name, then cut on whole characters to `max_length - 3` columns |
+| `idea_modifier_label` `0x125F570` | `name: value` of an idea's modifier (27 in the idea list, 45 in its picker, 999 in a tooltip), the name cut when the last `:` is past `max_length` | the same for the name before the last `:`; the value stays |
+
+The cut (`src/short_names.cpp`) is EU4 Harmony's (`strings.rs`, MIT): a character is one column, a
+Chinese, Japanese or Korean one or a full-width form two, a colour code (`§` and a character) none and
+an icon (`£name£`) two, kept whole. A colour that the kept text opened and the dropped text closed is
+closed again (`§!`). Text that fits stays as the game makes it; ASCII is cut where the game cuts it.
 
 ## How CJK fonts load
 

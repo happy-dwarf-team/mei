@@ -38,16 +38,51 @@ std::string_view view(const eu4unicode::EngineString* text) {
 
 }  // namespace
 
+GameChar game_char(std::string_view text) noexcept {
+    if (text.empty()) return {0, 0};
+    const auto at = [&](std::size_t i) { return static_cast<unsigned char>(text[i]); };
+    const unsigned char lead = at(0);
+    if (lead < 0x80) return {lead, 1};
+    // The UTF-8 sequence that starts here, as utf8::next accepts it: no overlong
+    // form, surrogate or value above U+10FFFF.
+    std::size_t length = 0;
+    std::uint32_t value = 0;
+    unsigned char low = 0x80, high = 0xBF;
+    if (lead >= 0xC2 && lead <= 0xDF) {
+        length = 2;
+        value = lead & 0x1F;
+    } else if (lead >= 0xE0 && lead <= 0xEF) {
+        length = 3;
+        value = lead & 0x0F;
+        if (lead == 0xE0) low = 0xA0;
+        if (lead == 0xED) high = 0x9F;
+    } else if (lead >= 0xF0 && lead <= 0xF4) {
+        length = 4;
+        value = lead & 0x07;
+        if (lead == 0xF0) low = 0x90;
+        if (lead == 0xF4) high = 0x8F;
+    }
+    bool valid = length != 0 && text.size() >= length;
+    for (std::size_t i = 1; valid && i < length; ++i) {
+        const unsigned char next = at(i);
+        valid = next >= (i == 1 ? low : 0x80) && next <= (i == 1 ? high : 0xBF);
+        value = value << 6 | (next & 0x3F);
+    }
+    if (valid) return {value, length};
+    return {lead < 0xA0 ? kCp1252High[lead - 0x80] : lead, 1};
+}
+
 std::string utf8_game_text(std::string_view text) {
     if (eu4unicode::valid_utf8(text)) return std::string(text);
     std::string result;
     result.reserve(text.size() * 2);
-    for (const char c : text) {
-        const auto byte = static_cast<unsigned char>(c);
-        if (byte < 0x80)
-            result += c;
+    while (!text.empty()) {
+        const auto c = game_char(text);
+        if (c.size > 1 || c.scalar < 0x80)
+            result.append(text.substr(0, c.size));
         else
-            result += eu4unicode::encode(byte < 0xA0 ? kCp1252High[byte - 0x80] : byte);
+            result += eu4unicode::encode(c.scalar);
+        text.remove_prefix(c.size);
     }
     return result;
 }

@@ -14,7 +14,22 @@
 
 namespace unicode_patch {
 
-// UTF-8 text as it is; anything else decoded as Windows-1252, the game's own
+// One character of the game's text: a valid UTF-8 sequence, or else one byte, the
+// Windows-1252 character it stands for (0x81, 0x8D, 0x8F, 0x90 and 0x9D, which
+// Windows-1252 leaves out, as their C1 controls). The game's text mixes both: a
+// UTF-8 name from the localisation next to a Windows-1252 one from a save, or a
+// save of another patch that keeps European characters as single bytes and the rest
+// in UTF-8 (匈雅提·亚诺什 with a single-byte ·). Only Windows-1252 bytes that happen
+// to form a UTF-8 sequence (Ã© reads as é) are misread, which real text hardly has.
+// `size` is 0 for no text.
+struct GameChar {
+    std::uint32_t scalar;
+    std::size_t size;
+};
+GameChar game_char(std::string_view text) noexcept;
+
+// The game's text in UTF-8, character by character as game_char reads it: UTF-8
+// sequences as they are, any other byte decoded as Windows-1252, the game's own
 // encoding without the original's localisation import.
 std::string utf8_game_text(std::string_view text);
 
