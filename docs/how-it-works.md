@@ -46,6 +46,7 @@ that needs the author's agreement.
 | [Map name size](#how-map-labels-are-drawn) | `map_name_size` other than 100 | 2 blocks |
 | [Text input](#how-typed-text-reaches-a-field) | `utf8_input` | 5 blocks, 17 hooks, the IME patch |
 | [Dates and combat titles](#how-dates-and-combat-titles-are-reordered) | `cjk_dates`, with `utf8_localization` | 6 redirects, 1 hook |
+| [Family names first](#how-family-names-come-first) | `name_order` | 5 blocks; the module `generated_names`: 2 blocks |
 | [Save names](#how-save-names-keep-their-characters) | `utf8_save_names`, with `utf8_localization` | 7 calls, 1 redirect |
 | [Steam Rich Presence](#how-steam-rich-presence-gets-utf-8) | with `utf8_localization` | 1 call (Steam only) |
 | [Achievements](#how-achievements-show-the-translation) | with `utf8_localization` | 3 hooks |
@@ -356,6 +357,43 @@ words.
 - The place is read as the original reads it: the combat's location at +0x30, its template at
   +0x28 and the name there at +0x10.
 
+## How family names come first
+
+The game writes a name as given name, space, family name ("Qizhen Zhu"), and a translation changes
+only the words, so a Chinese one read "祁镇 朱". `src/name_order.cpp` decides the order from the
+person's culture, with upstream's rules (`name_policy.hpp`) and Mei's own:
+
+| Culture | Order | Between the names |
+| --- | --- | --- |
+| `manchu`, `manchu_new` | family first | a space: "爱新觉罗 玄烨" |
+| upstream's Chinese, Korean and Japanese cultures, `vietnamese`, and the groups `east_asian`, `korean_g` and `japanese_g` (not `tibetan_new`, `altaic_new` or `zhuang_new`) | family first | none when both names start with Han, kana or Hangul ("朱祁镇"), else a space |
+| `hungarian` | family first | a space |
+| any other | the game's | the game's |
+
+A mod can mark a family name with a leading `¿` (in UTF-8 or as the byte 0xBF). The marked name comes
+first in any culture, and the mark is stripped from what is shown: the dynasty's name in text and in
+the dynasty map mode's label. The dynasty's own string keeps the mark, so a save is unchanged.
+Everything waits for `cjk_translation()`: with an English game the names stay as they are.
+
+| Symbol | The game | Mei |
+| --- | --- | --- |
+| `person_name_block` | a ruler's, heir's or consort's full name (`0xA4B2C0`) | family first; the call from the ruler who becomes a general (`ruler_leader_name_call_a4bef2`, known by where it returns) keeps the game's order, because the general keeps that name in saves |
+| `heir_succeeds_name_call_319257`, `heir_regency_name_call_319324` | the heir's name in the lines on what follows a ruler's death (`0x318870`) | family first |
+| `dynasty_name_assign_jump_5b9c0d` | the dynasty's name as a localisation property | the name without the mark |
+| `dynasty_map_label_copy_call_10ab97c` | the copy of a dynasty's name into its 45-byte map label | the name without the mark, cut on a character |
+
+The module `generated_names` (`affects_gameplay = true`) changes names the game builds once and keeps
+in saves. In ironman and multiplayer Anvil pauses it unless the player allows it, since two clients
+with different settings would build different names:
+
+| Symbol | The game | Mei |
+| --- | --- | --- |
+| `generated_name_call_3142f7` | a generated person's name (`0x313F40`): advisors, generals, envoys, rulers without a dynasty | family first |
+| `mercenary_leader_name_call_868c0f` | a mercenary company's new leader (`0x868A20`) | family first |
+
+Not taken from upstream: the localisation keys `EU4_UNICODE_NAME_<culture>` that override a
+culture's order. The general a ruler becomes (`0xA4BAA0`) keeps the game's order.
+
 ## How save names keep their characters
 
 The game turns a save's name into Latin letters before it builds the file name
@@ -440,8 +478,7 @@ In the original's order, from the lab's analysis:
    `src/game_text.cpp` can go. The original's selection boxes, which only shaped paragraphs and
    fields of several rows need, come with it.
 
-Name order changes generated characters, so it would be a separate plugin with
-`affects_gameplay = true`. The mod registry fix decides which mods load and does not belong in Mei.
+The mod registry fix decides which mods load and does not belong in Mei.
 
 ## For plugin authors: is the game's text UTF-8? (`mei.text`)
 

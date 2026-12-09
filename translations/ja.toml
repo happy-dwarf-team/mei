@@ -27,3 +27,7 @@ status = "draft"            # "checked" once a native speaker checked it
 "zh/z, ch/c, sh/s, n/l, en/eng and in/ing match each other." = "zh/z、ch/c、sh/s、n/l、en/eng、in/ing を互いに一致させます。"
 "Missing characters from system fonts" = "足りない文字をシステムフォントから"
 "A character that no font of the game or of a translation mod has, such as a rare name or a Chinese save name in the English game, is drawn from a Windows font in the shapes of the translation's language instead of showing as ?. The fonts' own characters stay as they are." = "ゲームや翻訳 MOD のどのフォントにもない文字（珍しい名前や、英語版のゲームでの中国語のセーブ名など）を、? と表示する代わりに、翻訳の言語の字形で Windows のフォントから描きます。フォント自身の文字はそのままです。"
+"Family names first" = "姓を先に"
+"With a Chinese, Japanese or Korean translation, East Asian, Manchu and Hungarian rulers, heirs and consorts show their family name first, such as 朱祁镇 or 爱新觉罗 玄烨. A family name a mod marks with ¿ comes first in any language, and the mark does not show." = "中国語、日本語、韓国語の翻訳では、東アジア・満洲・ハンガリーの文化の君主、後継者、配偶者を姓から表示します（例：朱祁镇、爱新觉罗 玄烨）。Mod が ¿ で印を付けた姓は、どの言語でも先になり、印は表示されません。"
+"Family names first for new people" = "新しい人物も姓を先に"
+"New advisors, generals, mercenary leaders and rulers without a dynasty get their family name first in the same way, when Family names first is on. The game keeps these names in saves, so Anvil pauses this in ironman and multiplayer unless you allow it." = "「姓を先に」がオンのとき、新しい顧問、将軍、傭兵隊長、王朝のない君主も同じように姓が先になります。ゲームはこの名前をセーブに保存するため、許可しない限り Anvil はアイアンマンとマルチプレイでこれを止めます。"

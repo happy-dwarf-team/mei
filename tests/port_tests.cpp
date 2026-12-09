@@ -32,6 +32,7 @@ int glyph_sets_tests();     // glyph_sets_tests.cpp: its failures
 int glyph_cells_tests();    // glyph_cells_tests.cpp: its failures
 int short_names_tests();    // short_names_tests.cpp: its failures
 int achievements_tests();  // achievements_tests.cpp: its failures
+int name_order_tests();    // name_order_tests.cpp: its failures
 
 int main() {
     using eu4unicode::display_search_contains;
@@ -185,6 +186,7 @@ int main() {
     g_failures += localisation_tests();
     g_failures += text_drawing_tests();
     g_failures += cjk_format_tests();
+    g_failures += name_order_tests();
     g_failures += settings_notes_tests();
     g_failures += glyph_sets_tests();
     g_failures += glyph_cells_tests();

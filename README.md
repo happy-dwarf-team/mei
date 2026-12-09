@@ -42,8 +42,7 @@ There is no Japanese translation for 1.37 on the Workshop; Mei's Japanese test t
 ## Requirements
 
 - EU4 1.37.5 on Steam, or the GOG build 1.37.5.2 or 1.37.5.0, Windows x64.
-- [Anvil](https://anvil.happydwarf.dev/) 1.10 or newer in the game folder. The GOG build
-  1.37.5.0 needs Anvil 1.15 or newer.
+- [Anvil](https://anvil.happydwarf.dev/) 1.22 or newer in the game folder.
 - A translation mod.
 
 ## Install

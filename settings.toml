@@ -83,6 +83,14 @@ label = "Dates and battle titles in CJK word order"
 description = "With a Chinese, Japanese or Korean translation, dates read 1444年11月11日 or 1444년 11월 11일, and battles, sieges and occupations put the place first, such as 瓦尔纳战役. The Korean Language Mod's battle titles keep the game's order."
 restart = true
 
+[setting.name_order]
+type = "bool"
+# Display only (src/names.hpp); the names of new people are the module generated_names.
+default = true
+label = "Family names first"
+description = "With a Chinese, Japanese or Korean translation, East Asian, Manchu and Hungarian rulers, heirs and consorts show their family name first, such as 朱祁镇 or 爱新觉罗 玄烨. A family name a mod marks with ¿ comes first in any language, and the mark does not show."
+restart = true
+
 [setting.typo_tolerance]
 type = "bool"
 default = true

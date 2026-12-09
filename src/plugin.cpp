@@ -43,6 +43,7 @@
 #include "short_names.hpp"
 #include "text_blocks.hpp"
 #include "text_input.hpp"
+#include "names.hpp"
 #include "search_resources.hpp"
 #include "unicode_search.hpp"
 #include "unicode_text.hpp"
@@ -215,6 +216,12 @@ struct UnicodePatch : anvil::Plugin {
                 host.info("dates and combat titles in CJK word order: {} changes", unicode_patch::load_dates_titles(host));
             host.info("achievements from the localisation, Chinese in pinyin order: {} hooks",
                       unicode_patch::load_achievements(host));
+        }
+        if (cfg::name_order.get()) {
+            host.info("family names first: {} changes", unicode_patch::load_names(host, text_blocks));
+            if (auto generated = host.module("generated_names"))
+                host.info("family names first for new people: {} changes",
+                          unicode_patch::load_generated_names(*generated, text_blocks));
         }
         if (cfg::search.get()) load_search(host);
         if (cfg::utf8_input.get())

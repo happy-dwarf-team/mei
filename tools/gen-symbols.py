@@ -260,6 +260,30 @@ PREFIX_BLOCKS = {
     0x153A717: ("prefix_assign_block_153a717", "the text buffer's append of a text to its string"),
     0x153A99B: ("prefix_assign_block_153a99b", "the text buffer's insertion of a text"),
 }
+# Mei's own name order (src/names.cpp): 5-byte calls and jumps it replaces as blocks, and a call it recognises by
+# where it returns. The original has none of them.
+NAME_SITES = {
+    0x319257: ("heir_succeeds_name_call_319257",
+               "the lines on what follows a ruler's death (0x318870): the append of a space and the dynasty to the "
+               "heir's given name before MDEATH_HEIR_SUCCEEDS; the heir is in rbx; the plugin replaces it as a block"),
+    0x319324: ("heir_regency_name_call_319324",
+               "the same before MDEATH_REGENCY_RULE; the heir is in rbx; the plugin replaces it as a block"),
+    0x3142F7: ("generated_name_call_3142f7",
+               "a generated person's name (0x313F40: advisors, generals, new rulers without a dynasty): the append of "
+               "the family name to the given names and a space; the culture is in r14; the plugin replaces it as a block"),
+    0x868C0F: ("mercenary_leader_name_call_868c0f",
+               "a mercenary company's new leader (0x868A20): the append of a space and the family name to the given "
+               "name; the culture is in r14; the plugin replaces it as a block"),
+    0x5B9C0D: ("dynasty_name_assign_jump_5b9c0d",
+               "the dynasty's name as a localisation property: the tail jump to std::string assign of the name, "
+               "followed by the function's ret; the plugin replaces it as a block"),
+    0x10AB97C: ("dynasty_map_label_copy_call_10ab97c",
+                "the dynasty map mode's copy of a dynasty's name into its 45-byte label (strncpy); the plugin "
+                "replaces it as a block"),
+    0xA4BEF2: ("ruler_leader_name_call_a4bef2",
+               "the ruler's full name (0xA4B2C0) copied to the general a ruler becomes (0xA4BAA0); the plugin leaves "
+               "the name of this caller, which it knows by where the call returns, in the game's order"),
+}
 # Calls the original picks by where they return on Steam and the plugin redirects instead, so its
 # target sees only that caller (Anvil's redirect_call); a map gives null where a build has no such call.
 REDIRECTS = {
@@ -385,6 +409,8 @@ for rva, (name, note) in REDIRECTS.items():
 for rva, (name, where_from) in PREFIX_BLOCKS.items():
     out += [f"[symbol.{name}]", *where(name, rva, 5), 'memory = "code"',
             f'note = "{where_from}: call of assign_editor_prefix with a byte-limited prefix"', ""]
+for rva, (name, note) in NAME_SITES.items():
+    out += [f"[symbol.{name}]", *where(name, rva, 5), 'memory = "code"', f'note = "{note}"', ""]
 for c, name in sorted(continuations.items()):
     out += [f"[symbol.{name}]", *where(name, c, 4), 'memory = "code"', 'note = "where a replaced block continues"', ""]
 for rva, before in patches:

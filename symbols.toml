@@ -1763,6 +1763,57 @@ build."eu4-1.37.5.0-gog-win64" = { rva = 0x153189B, sha256 = "B284EEA4EEC50982FF
 memory = "code"
 note = "the text buffer's insertion of a text: call of assign_editor_prefix with a byte-limited prefix"
 
+[symbol.heir_succeeds_name_call_319257]
+build."eu4-1.37.5-steam-win64" = { rva = 0x319257, sha256 = "A9BE0C7793F85AA4B6254DB96BA3D124A271F45D2943A18A8131AEA927D4917A", size = 5 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x3191E7, sha256 = "69000D097374CB64D8452BA31308BA32BE8724EF174EF2EF2B4E8F870150F4C1", size = 5 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x3191E7, sha256 = "69000D097374CB64D8452BA31308BA32BE8724EF174EF2EF2B4E8F870150F4C1", size = 5 }
+memory = "code"
+note = "the lines on what follows a ruler's death (0x318870): the append of a space and the dynasty to the heir's given name before MDEATH_HEIR_SUCCEEDS; the heir is in rbx; the plugin replaces it as a block"
+
+[symbol.heir_regency_name_call_319324]
+build."eu4-1.37.5-steam-win64" = { rva = 0x319324, sha256 = "97F52469D5E7AA0DB0F4D1E8F51B6D67D078D4343D9946979725804B327DC4F1", size = 5 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x3192B4, sha256 = "B074C7ED70F9C08D196F374076FCD700F97AF8AE45CA822D1E480B7F2DF81B03", size = 5 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x3192B4, sha256 = "B074C7ED70F9C08D196F374076FCD700F97AF8AE45CA822D1E480B7F2DF81B03", size = 5 }
+memory = "code"
+note = "the same before MDEATH_REGENCY_RULE; the heir is in rbx; the plugin replaces it as a block"
+
+[symbol.generated_name_call_3142f7]
+build."eu4-1.37.5-steam-win64" = { rva = 0x3142F7, sha256 = "A35E28A3827A24F801E1E1E6D5827743726021A83BD2FB5B24B8E15B52D13201", size = 5 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x314287, sha256 = "49CB11CD6DB81477962FFE4C4D36BB01949D9648539C483A69FF0357C65B7324", size = 5 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x314287, sha256 = "49CB11CD6DB81477962FFE4C4D36BB01949D9648539C483A69FF0357C65B7324", size = 5 }
+memory = "code"
+note = "a generated person's name (0x313F40: advisors, generals, new rulers without a dynasty): the append of the family name to the given names and a space; the culture is in r14; the plugin replaces it as a block"
+
+[symbol.mercenary_leader_name_call_868c0f]
+build."eu4-1.37.5-steam-win64" = { rva = 0x868C0F, sha256 = "D1DC3BB7CF2EBF57A88701E21C6C1B23684CDD68F2E19994C200CFA993EE6754", size = 5 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x867F3F, sha256 = "CBE5827AA4C9AE8B1E6DF829DAE2661A6CD5669E0763C68C58EE3D3FB3EA9E67", size = 5 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x867F3F, sha256 = "CBE5827AA4C9AE8B1E6DF829DAE2661A6CD5669E0763C68C58EE3D3FB3EA9E67", size = 5 }
+memory = "code"
+note = "a mercenary company's new leader (0x868A20): the append of a space and the family name to the given name; the culture is in r14; the plugin replaces it as a block"
+
+[symbol.dynasty_name_assign_jump_5b9c0d]
+build."eu4-1.37.5-steam-win64" = { rva = 0x5B9C0D, sha256 = "9697E6481F17C01FFBA88639824962AB33977DEB479DA5BAB3E6FF2812147D16", size = 5 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x5B980D, sha256 = "945766180CD7910F3E1D106FD0D14DB4588E9A4B05347CA4D5BC17B93390CDF9", size = 5 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x5B980D, sha256 = "945766180CD7910F3E1D106FD0D14DB4588E9A4B05347CA4D5BC17B93390CDF9", size = 5 }
+memory = "code"
+note = "the dynasty's name as a localisation property: the tail jump to std::string assign of the name, followed by the function's ret; the plugin replaces it as a block"
+
+[symbol.dynasty_map_label_copy_call_10ab97c]
+build."eu4-1.37.5-steam-win64" = { rva = 0x10AB97C, sha256 = "C3439123643FC3BAC09A4504173A7ECC91926BE497939C3004C8F485D117FD86", size = 5 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x10AA17C, sha256 = "9620E33D9361C0BEEAE3CE23910760015F6088FBDE3F3D1F4BD83CE58FC9F0FE", size = 5 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x10AA17C, sha256 = "9620E33D9361C0BEEAE3CE23910760015F6088FBDE3F3D1F4BD83CE58FC9F0FE", size = 5 }
+memory = "code"
+note = "the dynasty map mode's copy of a dynasty's name into its 45-byte label (strncpy); the plugin replaces it as a block"
+
+[symbol.ruler_leader_name_call_a4bef2]
+sha256 = "2F46054E808B0FDB22C1F212E129701B65C41782ECD49033465F6D815F7F214B"
+size = 5
+build."eu4-1.37.5-steam-win64" = { rva = 0xA4BEF2 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xA4AEB2 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xA4AEB2 }
+memory = "code"
+note = "the ruler's full name (0xA4B2C0) copied to the general a ruler becomes (0xA4BAA0); the plugin leaves the name of this caller, which it knows by where the call returns, in the game's order"
+
 [symbol.generated_name_return]
 sha256 = "AAD85816403999ACBED90C2279C439ABF40BFCC09FF87CAEE22282B13690EE74"
 size = 4
