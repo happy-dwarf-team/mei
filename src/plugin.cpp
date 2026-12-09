@@ -122,12 +122,13 @@ std::uintptr_t caller_rva(void* return_address) {
 
 // The detours are reached by a jump from the game's function, so the return
 // address is the game's call site, which picks the callers the original
-// changes (native_search.cpp); every other caller gets the game's function.
+// changes (native_search.cpp) and the ledger's and message settings' searches
+// (game_text.hpp); every other caller gets the game's function.
 // The game's text reaches the original's matching as UTF-8 (game_text.hpp).
 std::uint64_t on_find_country(const char* name, std::uint64_t length, std::uint64_t start, const char* query,
                               std::uint64_t query_length) noexcept {
     const std::uintptr_t caller = caller_rva(_ReturnAddress());
-    if (!eu4unicode::display_find_caller(caller)) return g_find_country.next(name, length, start, query, query_length);
+    if (!unicode_patch::search_find_caller(caller)) return g_find_country.next(name, length, start, query, query_length);
     try {
         return unicode_patch::find_game_name(caller, name, length, start, query, query_length, &native_find);
     } catch (...) {
@@ -267,6 +268,8 @@ struct UnicodePatch : anvil::Plugin {
         record(sym::font_filter_call_15a05a8, 5, 0x15A05AD);
         record(sym::tooltip_insert_call_1415f33, 5, 0x1415F38);
         record(sym::lobby_chat_insert_call_83eadb, 5, 0x83EAE0);
+        record(sym::ledger_find_call_11989ba, 5, unicode_patch::kLedgerFindReturn);
+        record(sym::message_find_call_825aa2, 5, unicode_patch::kMessageFindReturn);
     }
 
     void load_search(anvil::Host& host) {

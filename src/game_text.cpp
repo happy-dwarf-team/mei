@@ -4,6 +4,7 @@
 #include <cstring>
 #include <utility>
 
+#include "unicode_search.hpp"
 #include "unicode_text.hpp"
 
 namespace unicode_patch {
@@ -53,12 +54,17 @@ std::string utf8_game_text(std::string_view text) {
 
 std::uint64_t find_game_name(std::uintptr_t caller, const char* name, std::uint64_t length, std::uint64_t start,
                              const char* query, std::uint64_t query_length, eu4unicode::NativeFindText original) {
-    if (!eu4unicode::display_find_caller(caller)) return original(name, length, start, query, query_length);
+    if (!search_find_caller(caller)) return original(name, length, start, query, query_length);
     if (start > length) return UINT64_MAX;
     // `start` counts the game's bytes, so the name is cut before it is converted.
     const auto n = utf8_game_text(std::string_view(name + start, static_cast<std::size_t>(length - start)));
     const auto q = utf8_game_text(std::string_view(query, static_cast<std::size_t>(query_length)));
-    return eu4unicode::find_display_name(caller, n.data(), n.size(), 0, q.data(), q.size(), original);
+    // What the original's find_display_name does for its own callers, for all five.
+    return eu4unicode::display_search_contains(n, q) ? 0 : UINT64_MAX;
+}
+
+bool search_find_caller(std::uintptr_t caller) noexcept {
+    return eu4unicode::display_find_caller(caller) || caller == kLedgerFindReturn || caller == kMessageFindReturn;
 }
 
 std::int64_t province_game_distance(std::uintptr_t caller, const eu4unicode::EngineString* name,
@@ -75,7 +81,7 @@ std::int64_t province_game_distance(std::uintptr_t caller, const eu4unicode::Eng
 
 namespace {
 // Written once while the plugin loads, before any of its hooks are enabled.
-std::array<std::pair<std::uintptr_t, std::uintptr_t>, 12> g_callers{};
+std::array<std::pair<std::uintptr_t, std::uintptr_t>, 16> g_callers{};
 std::size_t g_caller_count = 0;
 }  // namespace
 

@@ -6,7 +6,7 @@ status = "draft"            # "checked" once a native speaker checked it
 [text]
 "Chinese, Japanese and Korean text for a translation mod: UTF-8 and EU4DLL encodings, fonts, line breaks, pinyin search and typing." = "為翻譯模組提供中文、日文與韓文文字支援：UTF-8 與 EU4DLL 編碼、字型、換行、拼音搜尋與輸入。"
 "Chinese and pinyin search" = "中文與拼音搜尋"
-"The diplomacy country list and the province finder also match Chinese characters, full pinyin, initials and mixed input." = "外交介面的國家列表與省份搜尋也能比對漢字、全拼、首字母以及混合輸入。"
+"The diplomacy country list, the province finder, the ledger's country filter and the message settings search also match Chinese characters, full pinyin, initials and mixed input." = "外交介面的國家列表、省份搜尋、帳簿的國家篩選與訊息設定的搜尋也能比對漢字、全拼、首字母以及混合輸入。"
 "UTF-8 localisation" = "UTF-8 在地化"
 "The game keeps its localisation in UTF-8 and draws it, and EU4DLL translation packs' escapes become UTF-8. Keep the search on with it: the game's own search misses accented names in UTF-8." = "遊戲以 UTF-8 保存並顯示在地化文字，EU4DLL 翻譯包的跳脫字元也會轉換為 UTF-8。開啟此項時請保持搜尋開啟：遊戲內建的搜尋在 UTF-8 下找不到帶重音符號的名稱。"
 "UTF-8 in scripts and saves" = "腳本與存檔中的 UTF-8"

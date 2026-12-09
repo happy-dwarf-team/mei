@@ -6,7 +6,7 @@ status = "draft"            # "checked" once a native speaker checked it
 [text]
 "Chinese, Japanese and Korean text for a translation mod: UTF-8 and EU4DLL encodings, fonts, line breaks, pinyin search and typing." = "Texte chinois, japonais et coréen pour un mod de traduction : encodages UTF-8 et EU4DLL, polices, retours à la ligne, recherche en pinyin et saisie."
 "Chinese and pinyin search" = "Recherche en chinois et en pinyin"
-"The diplomacy country list and the province finder also match Chinese characters, full pinyin, initials and mixed input." = "La liste des pays de la diplomatie et la recherche de provinces reconnaissent aussi les caractères chinois, le pinyin complet, les initiales et les saisies mixtes."
+"The diplomacy country list, the province finder, the ledger's country filter and the message settings search also match Chinese characters, full pinyin, initials and mixed input." = "La liste des pays de la diplomatie, la recherche de provinces, le filtre des pays du registre et la recherche des paramètres des messages reconnaissent aussi les caractères chinois, le pinyin complet, les initiales et les saisies mixtes."
 "UTF-8 localisation" = "Localisation en UTF-8"
 "The game keeps its localisation in UTF-8 and draws it, and EU4DLL translation packs' escapes become UTF-8. Keep the search on with it: the game's own search misses accented names in UTF-8." = "Le jeu conserve sa localisation en UTF-8 et l'affiche, et les séquences d'échappement des packs de traduction EU4DLL deviennent de l'UTF-8. Gardez la recherche activée avec ce réglage : la recherche du jeu ne trouve pas les noms accentués en UTF-8."
 "UTF-8 in scripts and saves" = "UTF-8 dans les scripts et les sauvegardes"

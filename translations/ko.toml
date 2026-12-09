@@ -6,7 +6,7 @@ status = "draft"            # "checked" once a native speaker checked it
 [text]
 "Chinese, Japanese and Korean text for a translation mod: UTF-8 and EU4DLL encodings, fonts, line breaks, pinyin search and typing." = "번역 모드를 위한 중국어, 일본어, 한국어 텍스트 지원: UTF-8과 EU4DLL 인코딩, 글꼴, 줄 바꿈, 병음 검색, 입력."
 "Chinese and pinyin search" = "중국어와 병음 검색"
-"The diplomacy country list and the province finder also match Chinese characters, full pinyin, initials and mixed input." = "외교 화면의 국가 목록과 프로빈스 찾기에서 한자, 전체 병음, 머리글자, 섞어 쓴 입력도 찾습니다."
+"The diplomacy country list, the province finder, the ledger's country filter and the message settings search also match Chinese characters, full pinyin, initials and mixed input." = "외교 화면의 국가 목록, 프로빈스 찾기, 장부의 국가 필터, 메시지 설정 검색에서 한자, 전체 병음, 머리글자, 섞어 쓴 입력도 찾습니다."
 "UTF-8 localisation" = "UTF-8 현지화"
 "The game keeps its localisation in UTF-8 and draws it, and EU4DLL translation packs' escapes become UTF-8. Keep the search on with it: the game's own search misses accented names in UTF-8." = "게임이 현지화 텍스트를 UTF-8로 유지하고 표시하며, EU4DLL 번역 팩의 이스케이프는 UTF-8로 바뀝니다. 이 설정과 함께 검색을 켜 두세요. 게임 자체 검색은 UTF-8의 악센트가 있는 이름을 찾지 못합니다."
 "UTF-8 in scripts and saves" = "스크립트와 세이브의 UTF-8"
