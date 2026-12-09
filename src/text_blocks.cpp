@@ -111,8 +111,8 @@ struct Natives {
     void* (*append_text)(void* target, const char* text, std::uint64_t size);
     std::uintptr_t main_measure_entry, main_plain_entry, button_plain_entry, button_draw_plain_entry,
         bitmap_plain_entry, button_loop, button_end, alternate_end, alternate_plain_entry, popup_plain_entry,
-        popup_draw_plain_entry, font_allocate, font_duplicate, font_initialize, font_skip, map_fit_plain_entry,
-        map_justify_single_return, wrap_branch, button_wrap_branch, popup_advance_entry, map_fit_wrap_skip;
+        popup_draw_plain_entry, font_allocate, font_duplicate, font_initialize, font_next, font_skip,
+        map_fit_plain_entry, map_justify_single_return, wrap_branch, button_wrap_branch, popup_advance_entry, map_fit_wrap_skip;
     void* (*engine_new)(std::uint64_t size);
 } g;
 
@@ -786,10 +786,16 @@ void font_allocate(Cpu& c) noexcept {
         c.rip = g.font_initialize;
         return;
     }
-    // Null for a font whose page an earlier font read: the loader skips the line.
-    c.rax = reinterpret_cast<std::uintptr_t>(
-        allocate_glyph(reinterpret_cast<void* const*>(font_table(c)), font_page(c), id));
+    const auto table = reinterpret_cast<void* const*>(font_table(c));
+    c.rax = reinterpret_cast<std::uintptr_t>(allocate_glyph(table, font_page(c), id));
     test_flags(c, c.rax);
+    if (!c.rax && page_holds(table, id)) {
+        // A line of a page an earlier font read: on to the next one, as after a stored glyph.
+        // font_skip would log each as an invalid character ID (error.log, 100 bytes a line).
+        c.r15 = at<std::uintptr_t>(c.rbp + 0x1130);
+        c.rip = g.font_next;
+        return;
+    }
     c.rip = c.rax ? g.font_initialize : g.font_skip;
 }
 
@@ -842,6 +848,7 @@ std::size_t load_font_loader(anvil::Host& host, std::vector<anvil::Change>& chan
     g.font_allocate = address(sym::font_allocate);
     g.font_duplicate = address(sym::font_duplicate);
     g.font_initialize = address(sym::font_initialize);
+    g.font_next = address(sym::font_store_return);
     g.font_skip = address(sym::font_skip);
     // An RVA that differs between the game builds: read when the game loads.
     g.engine_new = reinterpret_cast<void* (*)(std::uint64_t)>(host.game().image_base +
