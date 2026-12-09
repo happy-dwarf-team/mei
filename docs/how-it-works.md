@@ -319,20 +319,10 @@ changes. `anvil check . --exe` passes on the Steam `eu4.exe` (SHA-256 `9AD3EFE1â
 
 In the original's order, from the lab's analysis:
 
-1. **The original's own font atlases**, in place of Mei's fixed ones. The original:
-   - draws its atlases at start-up with DirectWrite from the system's fonts
-     (`font_atlas_assets.cpp`);
-   - adds missing glyphs while the game runs into the reserved part of the texture
-     (`native_font_atlas.cpp`, the texture synchronisation and the D3D9 hooks: Reset, CreateTexture,
-     CreateVertexBuffer, SetTexture, DrawPrimitive, DrawIndexedPrimitive, SetStreamSource, with Reset
-     chained after Anvil's overlay);
-   - tags glyph vertices with their page (the page blocks) and splits draws by page.
-
-   The original writes its atlases into the game folder. In Mei they belong in the plugin's data
-   folder, which the game reads only once it is mounted (`PHYSFS_mount`, exported by `eu4.exe`).
-   Then every character has a glyph in the shapes of the player's own script, and the text blocks
-   can give a character above U+00FF its own index, as the original does, with its
-   shaped-paragraph and kerning blocks.
+1. **Glyphs drawn while the game runs**: a missing character from a system font instead of `?`,
+   Japanese and Traditional Chinese shapes, sharp text above UI scale 1 and map names as distance
+   fields. [run-time-glyphs.md](run-time-glyphs.md) is the design and its stages; it takes the
+   original's way of keeping a mod's fonts, but not its D3D9 hooks and supplemental pages.
 2. **The IME**: the composition display and how it works with Anvil's overlay, which also takes text
    input; then a test with a real IME (Microsoft Pinyin, Microsoft IME for Japanese and Korean).
    After this the typed query is always UTF-8, and the Windows-1252 conversion of
