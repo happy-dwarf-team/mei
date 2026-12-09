@@ -83,6 +83,47 @@ int main() {
     check(unicode_patch::find_game_name(0x1234, "x", 1, 0, "y", 1, not_called_find) == 42,
           "other callers get the game's function");
 
+    // The ledger's country filter and the message settings search (as in EU4 Harmony 1.2.0):
+    // the game lower-cases both texts, searches from the start and reads only found (0) or
+    // not found; the ledger tests the sign, the message settings -1, so UINT64_MAX is a miss
+    // for both. The message settings call once per word of the query.
+    const auto search_in = [&](std::uintptr_t caller, const std::string& name, const std::string& query) {
+        return unicode_patch::find_game_name(caller, name.data(), name.size(), 0, query.data(), query.size(),
+                                             not_called_find);
+    };
+    const std::string declare_war = reinterpret_cast<const char*>(u8"宣战");
+    for (const auto caller : {unicode_patch::kLedgerFindReturn, unicode_patch::kMessageFindReturn}) {
+        check(unicode_patch::search_find_caller(caller), "the ledger and message settings are search callers");
+        check(search_in(caller, france, france) == 0, "ledger/messages: Chinese characters");
+        check(search_in(caller, france, reinterpret_cast<const char*>(u8"兰")) == 0, "ledger/messages: one character");
+        check(search_in(caller, france, "falanxi") == 0, "ledger/messages: full pinyin");
+        check(search_in(caller, france, "lanxi") == 0, "ledger/messages: pinyin inside the name");
+        check(search_in(caller, france, "flx") == 0, "ledger/messages: initials");
+        check(search_in(caller, france, reinterpret_cast<const char*>(u8"法lanxi")) == 0, "ledger/messages: mixed input");
+        check(search_in(caller, france, "falanxx") == 0, "ledger/messages: one typo in long pinyin");
+        check(search_in(caller, france, "deguo") == UINT64_MAX, "ledger/messages: other pinyin");
+        check(search_in(caller, declare_war, "xuanzhan") == 0, "ledger/messages: a message name");
+        check(search_in(caller, ostergotland_1252, "osterg") == 0, "ledger/messages: Windows-1252 name");
+        check(search_in(caller, "france", "fra") == 0, "ledger/messages: the game's lower-cased Latin name");
+        check(search_in(caller, "france", "spa") == UINT64_MAX, "ledger/messages: no Latin match");
+        check(search_in(caller, france, "") == 0, "ledger/messages: an empty word matches, as in the game");
+    }
+    // The ledger passes the whole query, spaces too; the message settings split it into words.
+    check(search_in(unicode_patch::kLedgerFindReturn, france, "fa lan xi") == 0, "ledger: pinyin with spaces");
+    check(search_in(unicode_patch::kMessageFindReturn, declare_war, "xuan") == 0 &&
+              search_in(unicode_patch::kMessageFindReturn, declare_war, "zhan") == 0,
+          "message settings: each word of 'xuan zhan'");
+    check(search_in(unicode_patch::kMessageFindReturn, declare_war, "xz") == 0, "message settings: initials");
+    // Fuzzy pinyin (setting fuzzy_pinyin) reaches the new boxes too: zh/z.
+    eu4unicode::set_search_options({true, true});
+    check(search_in(unicode_patch::kLedgerFindReturn, declare_war, "xuanzan") == 0, "ledger: fuzzy pinyin zh/z");
+    eu4unicode::set_search_options({false, false});
+    check(search_in(unicode_patch::kLedgerFindReturn, france, "falanxx") == UINT64_MAX,
+          "ledger: no typo tolerance when it is off");
+    eu4unicode::set_search_options({true, false});
+    check(!unicode_patch::search_find_caller(0x11989BA) && !unicode_patch::search_find_caller(0x825AA2),
+          "the call instruction itself is no caller");
+
     const auto engine = [](const std::string& text) {
         eu4unicode::EngineString s{};
         s.size = text.size();
@@ -132,6 +173,11 @@ int main() {
     check(unicode_patch::steam_caller(0xEFAB44) == 0xEFC394, "a GOG caller maps to its Steam address");
     check(unicode_patch::steam_caller(0x1141FEB) == 0x1141FEB, "a Steam caller stays");
     check(unicode_patch::steam_caller(0x1234) == 0x1234, "an unknown caller stays");
+    // GOG 1.37.5.2 and 1.37.5.0: the ledger's call at 0x1192D0A, the message settings' at 0x824E02.
+    unicode_patch::record_caller(0x1192D0F, unicode_patch::kLedgerFindReturn);
+    unicode_patch::record_caller(0x824E07, unicode_patch::kMessageFindReturn);
+    check(unicode_patch::search_find_caller(unicode_patch::steam_caller(0x1192D0F)), "GOG ledger caller");
+    check(unicode_patch::search_find_caller(unicode_patch::steam_caller(0x824E07)), "GOG message settings caller");
 
     g_failures += localisation_tests();
     g_failures += text_drawing_tests();

@@ -19,8 +19,9 @@ Paradox Interactive.
   from Source Han Sans (about 13,000 characters) fill in. Without a Chinese, Japanese or Korean
   translation the game keeps its own fonts, so English, French, German and Spanish look as
   without Mei.
-- **Search and typing:** the province finder and the diplomacy list match characters, pinyin
-  and initials, and finished IME text reaches text fields.
+- **Search and typing:** the province finder, the diplomacy list, the ledger's country filter
+  and the message settings search match characters, pinyin and initials, and finished IME text
+  reaches text fields.
 - **Steam status:** your Steam friends see the country's name in Chinese (Steam only).
 
 ## Translation mods

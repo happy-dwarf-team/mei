@@ -8,7 +8,7 @@ type = "bool"
 # break UTF-8 names (docs/testing.md "Localisation import").
 default = true
 label = "Chinese and pinyin search"
-description = "The diplomacy country list and the province finder also match Chinese characters, full pinyin, initials and mixed input."
+description = "The diplomacy country list, the province finder, the ledger's country filter and the message settings search also match Chinese characters, full pinyin, initials and mixed input."
 restart = true
 
 [setting.utf8_localization]

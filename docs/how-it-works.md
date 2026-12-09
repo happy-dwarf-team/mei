@@ -51,12 +51,13 @@ Every setting is on by default except `fuzzy_pinyin`; `settings.toml` has the fu
 
 ## How search matches Chinese and pinyin
 
-The diplomacy country list and the province finder use the original's matching: characters, full
-pinyin, initials, mixed input, one typo in long pinyin, optional fuzzy pinyin.
+The diplomacy country list, the province finder, the ledger's country filter and the message
+settings search use the original's matching: characters, full pinyin, initials, mixed input, one
+typo in long pinyin, optional fuzzy pinyin.
 
 | Symbol | The game | Mei |
 | --- | --- | --- |
-| `find_country_name` `0x17061A0` | substring search of a country list entry | the original's matching for the three callers the original changes (`native_search.cpp`); every other caller gets the game's function |
+| `find_country_name` `0x17061A0` | substring search of a country list entry | the original's matching for the three callers the original changes (`native_search.cpp`) and for two more, as EU4 Harmony 1.2.0 does: the ledger's country filter (`ledger_find_call_11989ba`) and the message settings search (`message_find_call_825aa2`); every other caller gets the game's function |
 | `find_province_distance` `0x171F880` | fuzzy distance in the province finder | the same for its two callers |
 | 10 × `search_lower_call_*`, 9 × `search_unaccent_call_*` | lower-case search keys and strip Latin-1 accents in place, which breaks UTF-8 | NOPs, as in the original; the original's matching ignores case and accents itself |
 
@@ -64,6 +65,20 @@ The original's search rejects text that is not UTF-8. Without the localisation i
 names are Windows-1252, and the typed query always is. So `src/game_text.cpp` decodes text that is
 not valid UTF-8 as Windows-1252 before it reaches the original's code. Valid UTF-8, such as an
 imported name, passes unchanged.
+
+The two boxes the original leaves to the game:
+
+- The hook picks them by where the call returns, as it does the original's callers; a GOG build's
+  call is mapped to the Steam address by its symbol. Both search from the start of the name and read
+  only whether it was found, so a match answers 0 and a miss `UINT64_MAX`, which the ledger reads
+  by its sign and the message settings as -1.
+- The ledger's filter (`0x11985A0`, every ledger page with countries) passes the whole query: spaces
+  between pinyin syllables do not count, as in the diplomacy list.
+- The message settings search (`0x8259B0`) splits the query into words and calls once per word, and
+  a message matches when every word does: `xuan zhan` finds 宣战 as `xuanzhan` does.
+- Both lower-case the name and the query first with `0x15503F0`, which with `utf8_localization`
+  Mei replaces with one that changes ASCII letters only ([map labels](#how-map-labels-are-drawn)),
+  and strip no accents, so neither needs a NOP.
 
 ## How the localisation stays UTF-8
 

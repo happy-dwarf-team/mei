@@ -1651,6 +1651,20 @@ build."eu4-1.37.5.0-gog-win64" = { rva = 0x83DE3B, sha256 = "71065DB59585B2DF5A6
 memory = "code"
 note = "a lobby chat message's temporary editor: insert_editor_commit; the plugin maps where it returns to the Steam address the original checks"
 
+[symbol.ledger_find_call_11989ba]
+build."eu4-1.37.5-steam-win64" = { rva = 0x11989BA, sha256 = "E5258CA34E24A7C57F5D6C9F010B4DF97824943EC2C336EFC67EA702813BC873", size = 5 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1192D0A, sha256 = "7D4721D6BF7D83FF5C5D26277D19ED50D743387F843A0C829305DA4015B4446A", size = 5 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1192D0A, sha256 = "7D4721D6BF7D83FF5C5D26277D19ED50D743387F843A0C829305DA4015B4446A", size = 5 }
+memory = "code"
+note = "the ledger's country filter: find_country_name on a country's name; the plugin maps where it returns to the Steam address its search checks"
+
+[symbol.message_find_call_825aa2]
+build."eu4-1.37.5-steam-win64" = { rva = 0x825AA2, sha256 = "295973470A6F4063FF9F6B54430008568D3A8888505D0F7D2F36856A5874A28A", size = 5 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x824E02, sha256 = "687D5160D99C989655A17BD06652899308C1ACD7ED99B1F233A34828C2D7A3D6", size = 5 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x824E02, sha256 = "687D5160D99C989655A17BD06652899308C1ACD7ED99B1F233A34828C2D7A3D6", size = 5 }
+memory = "code"
+note = "the message settings search: find_country_name on a message's name, once per word; the plugin maps where it returns to the Steam address its search checks"
+
 [symbol.topbar_date_call_1432256]
 build."eu4-1.37.5-steam-win64" = { rva = 0x1432256, sha256 = "59964C4A3FDAF60A732F8063AD933CF176F709C43E242EA80CC0BB1C79C9EB8F", size = 5 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x142C1F6, sha256 = "3CD5FD66DDAD1011490ABC18E112DD05661B3E22CF6658573AFC2F46ECB624A3", size = 5 }

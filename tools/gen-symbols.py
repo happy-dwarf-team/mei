@@ -211,6 +211,12 @@ CALL_SITES = {
     0x1415F33: ("tooltip_insert_call_1415f33", 5, "a tooltip's temporary editor: insert_editor_commit"),
     0x83EADB: ("lobby_chat_insert_call_83eadb", 5, "a lobby chat message's temporary editor: insert_editor_commit"),
 }
+# Calls of find_country_name that the original leaves to the game and Mei's search takes over, as
+# EU4 Harmony 1.2.0 does (game_text.cpp): their call instructions, found the same way.
+SEARCH_CALL_SITES = {
+    0x11989BA: ("ledger_find_call_11989ba", 5, "the ledger's country filter: find_country_name on a country's name"),
+    0x825AA2: ("message_find_call_825aa2", 5, "the message settings search: find_country_name on a message's name, once per word"),
+}
 # Where the text field cuts a text to a byte limit (the original hooks std::string assign, which has
 # 17,000 call sites, and picks these by their return addresses; these blocks replace the three calls).
 PREFIX_BLOCKS = {
@@ -335,6 +341,9 @@ for rva, (name, size, resume, resume_name, note) in OWN_BLOCKS.items():
 for rva, (name, size, note) in CALL_SITES.items():
     out += [f"[symbol.{name}]", *where(name, rva, size), 'memory = "code"',
             f'note = "{note}; the plugin maps where it returns to the Steam address the original checks"', ""]
+for rva, (name, size, note) in SEARCH_CALL_SITES.items():
+    out += [f"[symbol.{name}]", *where(name, rva, size), 'memory = "code"',
+            f'note = "{note}; the plugin maps where it returns to the Steam address its search checks"', ""]
 for rva, (name, note) in REDIRECTS.items():
     out += [f"[symbol.{name}]", *where(name, rva, 5), 'memory = "code"', f'note = "{note}; the plugin redirects it"', ""]
 for rva, (name, where_from) in PREFIX_BLOCKS.items():

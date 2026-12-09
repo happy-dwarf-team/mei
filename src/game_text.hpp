@@ -18,9 +18,23 @@ namespace unicode_patch {
 // encoding without the original's localisation import.
 std::string utf8_game_text(std::string_view text);
 
-// find_display_name and province_search_distance of the original on the game's
-// text converted by utf8_game_text. Callers the original does not change get
-// `original` with the game's strings untouched, as in the original.
+// Where the two substring searches Mei takes over beyond the original's return
+// on Steam, as EU4 Harmony 1.2.0 does: the ledger's country filter (0x11989BA)
+// tests the result's sign, and the message settings search (0x825AA2), which the
+// game calls once per word of the query, tests it against -1. Both search from
+// the start and use only found or not found.
+inline constexpr std::uintptr_t kLedgerFindReturn = 0x11989BF;
+inline constexpr std::uintptr_t kMessageFindReturn = 0x825AA7;
+
+// The callers of find_country_name whose names find_game_name matches: the
+// original's three (display_find_caller) and the two above.
+bool search_find_caller(std::uintptr_t caller) noexcept;
+
+// The original's matching (display_search_contains for search_find_caller's
+// callers, province_search_distance) on the game's text converted by
+// utf8_game_text: 0 for a match, UINT64_MAX for none, as the original's
+// find_display_name. Other callers get `original` with the game's strings
+// untouched, as in the original.
 std::uint64_t find_game_name(std::uintptr_t caller, const char* name, std::uint64_t length, std::uint64_t start,
                              const char* query, std::uint64_t query_length, eu4unicode::NativeFindText original);
 std::int64_t province_game_distance(std::uintptr_t caller, const eu4unicode::EngineString* name,

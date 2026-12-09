@@ -34,6 +34,7 @@ every symbol in `symbols.toml`.
 | 9 Nov | Steam 1.37.5 | Mei 0.6.0 | Chinese mod | dates and titles ([#52](https://github.com/happy-dwarf-team/mei/issues/52)) | the top bar, two battle titles and a siege title in Chinese order |
 | 15 Nov | Steam 1.37.5 | Mei 0.8.0; Anvil 1.23.0; Tongs 0.35.0 | Chinese mods, Mei's fonts | [diplomacy country list](#diplomacy-country-list) | full pinyin, initials, mixed input and one typo find the countries |
 | 15 Nov | Steam 1.37.5, GOG 1.37.5.2 | Mei 0.8.0 and [mei#73](https://github.com/happy-dwarf-team/mei/pull/73); Anvil 1.23.0; Tongs 0.35.0 | Chinese mods or the Korean mod, Mei's fonts | [dates](#dates) | Chinese on Steam and GOG; Korean only with mei#73 |
+| 9 Dec | Steam 1.37.5 | Mei 0.9.1 and [mei#123](https://github.com/happy-dwarf-team/mei/pull/123); Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, Mei's fonts | [ledger and message settings](#ledger-and-message-settings) | full pinyin and initials find what the characters find, only with mei#123 |
 
 Never tested: an IME's candidate window and composition, a multiplayer session, a Japanese
 translation mod (none for 1.37 on the Workshop), a text field of several rows, selecting with a
@@ -137,6 +138,36 @@ its supplementary mod and Mei's fonts. A new 1444 game as the Ottomans. Queries 
 - `anvil.log` has no "search failed" warning.
 - Not checked: Chinese characters typed into the field (the test sends Latin-1 text only), and the
   game's own search without Mei on the same profile.
+
+## Ledger and message settings
+
+Mei 0.9.1 (before) and the build of [mei#123](https://github.com/happy-dwarf-team/mei/pull/123)
+(after), Anvil 1.28.0, Tongs 0.38.0, Mei's defaults, Steam 1.37.5. The Simplified Chinese mod, its
+supplementary mod and Mei's fonts. A new 1444 game as the Ottomans in each build, hidden. Latin
+queries typed with Tongs; Chinese ones pasted with Ctrl+V.
+
+The ledger's country page (`ledger/ledger_text_filter`, rows from `default_listbox`). It always
+lists the player's country, 奥斯曼, so the table leaves it out:
+
+| Query | What it is | Before | After |
+| --- | --- | --- | --- |
+| `法兰西` | characters | 法兰西 | 法兰西 |
+| `falanxi`, `flx` | full pinyin, initials | empty | 法兰西 |
+| `bulaimei`, `blm` | full pinyin, initials | empty | 不来梅 |
+| `xxxqqq` | nothing | empty | empty |
+
+The message settings, tab "全部" (`menu_message_settings/search_edit`; this box searches on
+Enter):
+
+| Query | What it is | Before | After |
+| --- | --- | --- | --- |
+| `宣战理由` | characters | 当我们得到宣战理由时。, 当我们失去宣战理由时。 | the same two |
+| `xuanzhanliyou` | full pinyin | empty | the same two |
+| `xzly` | initials | empty | the same two, and 当教廷监护选择了一份金玺诏书。 (选择了一) |
+| `xuan zhan` | two words, each must match | empty | five messages with 宣战 |
+| `xxxqqq` | nothing | empty | empty |
+
+- `anvil.log` of both starts has no warning from Mei, and both list `search: 2 hooks and 19 calls`.
 
 ## Dates
 
