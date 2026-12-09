@@ -14,8 +14,8 @@ feature works is in [how-it-works.md](how-it-works.md).
 Unit tests: `ctest` passes 16 of 16 (Release, MSVC 2022). They are the original's tests (UTF-8,
 EU4DLL escapes, script signature, editor, search, pinyin, YAML, Rich Presence, colour stripping,
 dates) and Mei's `tests/port_tests.cpp`, `tests/localisation_tests.cpp`,
-`tests/text_drawing_tests.cpp` and `tests/cjk_format_tests.cpp`. `anvil check --exe` passes on
-every symbol in `symbols.toml`.
+`tests/text_drawing_tests.cpp`, `tests/cjk_format_tests.cpp` and `tests/name_order_tests.cpp`.
+`anvil check --exe` passes on every symbol in `symbols.toml`.
 
 ## All tests
 
@@ -37,6 +37,7 @@ every symbol in `symbols.toml`.
 | 9 Dec | Steam 1.37.5 | Mei 0.9.1 and [mei#123](https://github.com/happy-dwarf-team/mei/pull/123); Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, Mei's fonts | [ledger and message settings](#ledger-and-message-settings) | full pinyin and initials find what the characters find, only with mei#123 |
 | 9 Dec | Steam 1.37.5 | [mei#124](https://github.com/happy-dwarf-team/mei/pull/124); Anvil 1.28.0; Tongs 0.38.0 | the UTF-8 Chinese mod pair, Mei's fonts | [UTF-8 translation mods](#utf-8-translation-mods) | menus, map names, events, search and a save round trip work; `error.log` stays at the game's own lines |
 | 9 Dec | Steam 1.37.5 | [mei#124](https://github.com/happy-dwarf-team/mei/pull/124) and Mei 0.9.1; Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, Mei's fonts, an edited Russia 1719 save | [short names](#short-names) | idea labels and army names cut on whole characters; a mixed-encoding province name found by pinyin |
+| 9 Dec | Steam 1.37.5 | [mei#119](https://github.com/happy-dwarf-team/mei/pull/119); Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, Mei's fonts, new 1444 games | [family names](#family-names) | rulers, heirs, advisors, envoys, generals and mercenary leaders show the family name first |
 
 Never tested: an IME's candidate window and composition, a multiplayer session, a Japanese
 translation mod (none for 1.37 on the Workshop), a text field of several rows, selecting with a
@@ -92,6 +93,38 @@ otherwise UTF-8 name.
   基特凯哈基 with 0.9.1) fails in both with the game's "写入国家失败" and writes no file; an ASCII
   name saves. Not caused by the cut: [mei#127](https://github.com/happy-dwarf-team/mei/issues/127).
 - Not checked: GOG, a navy's name, the tooltip (999 bytes, never cut).
+
+## Family names
+
+[How family names come first](how-it-works.md#how-family-names-come-first), in Mei from
+[mei#119](https://github.com/happy-dwarf-team/mei/pull/119) against Mei without it (`main` at
+`9d38c42` with the date order of mei#116, which touches no name). Steam 1.37.5, Anvil 1.28.0,
+Tongs 0.38.0, the Simplified Chinese mod, its supplementary mod and Mei's fonts, a private profile
+each, hidden check runs, 9 Dec. Every row but the generals comes from two new games as Ming on
+11 November 1444 (Mei at `8dd679e`); the game draws the new people at random, so those differ
+between the two.
+
+| View | Without | With |
+| --- | --- | --- |
+| The nation's panel before the game, the court, the ruler's tooltip | 皇帝 祁镇 朱 | 皇帝 朱祁镇 |
+| The heir, and the line on what follows the ruler's death | 祁钰 朱; 祁钰 朱继承王位 | 朱祁钰; 朱祁钰继承王位 |
+| The new ruler's message after `kill` | 祁钰 朱; 前君主祁镇 朱 | 朱祁钰; 前君主朱祁镇 |
+| Advisors to hire | 见深 谢, 振成 刘 | 司马模, 李宗仪 |
+| Envoys in the outliner | 可喜 岳, 汝才 孙 | 丁尚烈, 于见深 |
+| A Japanese mercenary company's leader | 家茂 有栖川 | 桂秀吉 |
+| A new Ming general, 4 rolls each | 瞻垲 熊, 鼐 袁, 器墭 汤, 以赞 贾 | 董校, 郑见澍, 周植, 姜佐 |
+| A new Jianzhou (Manchu) general, 3 rolls each | 陈泰 萨克达和乐, 道喇 于库礼, 杜雷 乌扎库 | 韦 图礼, 喀尔达舒 觉和托, 和尔哈舒 吉苏 |
+
+- The generals come from an earlier pair of runs, with Mei at `e283d05`, before the rebase onto
+  `main`.
+- Other cultures, only with mei#119: France keeps 查理 VII 德 瓦卢瓦; Korea's heir is 李珦;
+  Jianzhou 爱新觉罗 充善 with the space, also in the regency line; Oda 织田久广.
+- A save made with mei#119 loads without Mei and runs a month. Without Mei the game cannot draw the
+  Chinese names, so a general hired with mei#119 shows as a blank name. Its `error.log` names 32
+  dynasties it does not know; Mei writes Chinese dynasty names without mei#119 too. Not compared
+  with a save made without it.
+- Not checked in the game: the `¿` mark (no mod at hand uses it; unit tests only), Hungarian and
+  Vietnamese names, GOG (sites checked by disassembly), ironman, multiplayer.
 
 ## Translation mods
 

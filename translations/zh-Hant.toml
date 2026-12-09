@@ -27,3 +27,7 @@ status = "draft"            # "checked" once a native speaker checked it
 "zh/z, ch/c, sh/s, n/l, en/eng and in/ing match each other." = "zh/z、ch/c、sh/s、n/l、en/eng 與 in/ing 互相比對。"
 "Missing characters from system fonts" = "用系統字型補全缺字"
 "A character that no font of the game or of a translation mod has, such as a rare name or a Chinese save name in the English game, is drawn from a Windows font in the shapes of the translation's language instead of showing as ?. The fonts' own characters stay as they are." = "遊戲與翻譯模組的字型都沒有的字（例如罕見的人名，或英文版遊戲中的中文存檔名）會依翻譯語言的字形，以 Windows 字型繪製，而不再顯示為 ?。字型原有的字保持不變。"
+"Family names first" = "姓氏在前"
+"With a Chinese, Japanese or Korean translation, East Asian, Manchu and Hungarian rulers, heirs and consorts show their family name first, such as 朱祁镇 or 爱新觉罗 玄烨. A family name a mod marks with ¿ comes first in any language, and the mark does not show." = "使用中文、日文或韓文翻譯時，東亞、滿洲和匈牙利文化的君主、繼承人和配偶先顯示姓氏，例如朱祁鎮或愛新覺羅 玄燁。模組用 ¿ 標記的姓氏在任何語言下都排在前面，且不顯示該標記。"
+"Family names first for new people" = "新人物也姓氏在前"
+"New advisors, generals, mercenary leaders and rulers without a dynasty get their family name first in the same way, when Family names first is on. The game keeps these names in saves, so Anvil pauses this in ironman and multiplayer unless you allow it." = "開啟「姓氏在前」時，新的顧問、將領、傭兵首領和沒有王朝的君主也同樣姓氏在前。遊戲會把這些名字寫入存檔，因此除非你允許，Anvil 會在鐵人模式和多人遊戲中暫停此功能。"

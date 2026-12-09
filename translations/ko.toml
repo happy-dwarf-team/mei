@@ -27,3 +27,7 @@ status = "draft"            # "checked" once a native speaker checked it
 "zh/z, ch/c, sh/s, n/l, en/eng and in/ing match each other." = "zh/z, ch/c, sh/s, n/l, en/eng, in/ing를 서로 같은 것으로 찾습니다."
 "Missing characters from system fonts" = "시스템 글꼴로 빠진 글자 채우기"
 "A character that no font of the game or of a translation mod has, such as a rare name or a Chinese save name in the English game, is drawn from a Windows font in the shapes of the translation's language instead of showing as ?. The fonts' own characters stay as they are." = "게임이나 번역 모드의 어떤 글꼴에도 없는 글자(드문 이름, 영어판 게임의 중국어 저장 이름 등)를 ?로 표시하는 대신 번역 언어의 글자 모양으로 Windows 글꼴에서 그립니다. 글꼴 자체의 글자는 그대로입니다."
+"Family names first" = "성을 먼저"
+"With a Chinese, Japanese or Korean translation, East Asian, Manchu and Hungarian rulers, heirs and consorts show their family name first, such as 朱祁镇 or 爱新觉罗 玄烨. A family name a mod marks with ¿ comes first in any language, and the mark does not show." = "중국어, 일본어, 한국어 번역에서 동아시아, 만주, 헝가리 문화의 군주, 후계자, 배우자는 성을 먼저 표시합니다(예: 朱祁镇, 爱新觉罗 玄烨). 모드가 ¿로 표시한 성은 어느 언어에서나 먼저 오고, 표시는 보이지 않습니다."
+"Family names first for new people" = "새 인물도 성을 먼저"
+"New advisors, generals, mercenary leaders and rulers without a dynasty get their family name first in the same way, when Family names first is on. The game keeps these names in saves, so Anvil pauses this in ironman and multiplayer unless you allow it." = "'성을 먼저'가 켜져 있으면 새 조언가, 장군, 용병대장, 왕조가 없는 군주도 같은 방식으로 성이 먼저 옵니다. 게임은 이 이름을 저장 파일에 기록하므로, 허용하지 않으면 Anvil은 아이언맨과 멀티플레이에서 이를 멈춥니다."

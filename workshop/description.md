@@ -8,7 +8,7 @@ Mei lets the game show, wrap, search and type the text of a Chinese, Japanese or
 
 **Anvil Manager:** `AnvilManager.exe` from [GitHub](https://github.com/happy-dwarf-team/anvil/releases/latest), or the same file from our mirror, https://dl.happydwarf.dev/anvil/latest/AnvilManager.exe. If Windows says "Windows protected your PC", choose **More info**, then **Run anyway**.
 
-Mei needs Anvil 1.16 or newer (take the latest) and EU4 1.37.5 on Steam, or the GOG builds 1.37.5.2 and 1.37.5.0 (see the FAQ).
+Mei needs Anvil 1.22 or newer (take the latest) and EU4 1.37.5 on Steam, or the GOG builds 1.37.5.2 and 1.37.5.0 (see the FAQ).
 
 ![](https://anvil.happydwarf.dev/workshop/mei-tiles-title.png)
 
@@ -24,7 +24,7 @@ We tested Mei with these, each with Mei alone and the default settings:
 
 We found no Japanese translation for EU4 1.37 on the Workshop. Mei shows our Japanese test text, but no full translation was tried.
 
-Mei also keeps save names in your language (`奥斯曼1444_11_11.eu4` instead of `aaa1444_11_11.eu4`), lets your Steam friends read your country's name, and writes dates and the titles of battles and sieges in the translation's word order (`1719年3月17日` instead of `17 3月 1719`, `Medine战役`). The dates were tested in the game with the Simplified Chinese mod and the Korean Language Mod on Steam. The Korean Language Mod's dates follow its word order in Mei versions after 0.8.0, and its battle titles keep the game's order.
+Mei also keeps save names in your language (`奥斯曼1444_11_11.eu4` instead of `aaa1444_11_11.eu4`), lets your Steam friends read your country's name, and writes dates and the titles of battles and sieges in the translation's word order (`1719年3月17日` instead of `17 3月 1719`, `Medine战役`). The dates were tested in the game with the Simplified Chinese mod and the Korean Language Mod on Steam. The Korean Language Mod's dates follow its word order in Mei versions after 0.8.0, and its battle titles keep the game's order. East Asian, Manchu and Hungarian rulers, heirs, advisors and generals show their family name first (`朱祁镇`, `爱新觉罗 玄烨`): the setting **Family names first**.
 
 ## If something is wrong
 

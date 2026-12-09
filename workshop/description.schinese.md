@@ -8,7 +8,7 @@ Mei 让游戏能够显示、换行、搜索和输入中文、日文或韩文汉�
 
 **Anvil Manager：** 镜像（国内推荐）：https://dl.happydwarf.dev/anvil/latest/AnvilManager.exe 。这是 GitHub 上同一文件的镜像，每次发布后自动复制，并核对 SHA-256 一致。原始地址（GitHub）：https://github.com/happy-dwarf-team/anvil/releases/latest 。如果一个链接打不开，请试另一个，或稍后重试。如果 Windows 显示“Windows 已保护你的电脑”，请点击 **更多信息**，再点击 **仍要运行**。
 
-需要 Anvil 1.16 或更新版本（建议用最新版）。支持 EU4 1.37.5（Steam），也支持 GOG 版 1.37.5.2 和 1.37.5.0（见常见问题）。
+需要 Anvil 1.22 或更新版本（建议用最新版）。支持 EU4 1.37.5（Steam），也支持 GOG 版 1.37.5.2 和 1.37.5.0（见常见问题）。
 
 ![](https://anvil.happydwarf.dev/workshop/mei-schinese-tiles-title.png)
 
@@ -24,7 +24,7 @@ Mei 让游戏能够显示、换行、搜索和输入中文、日文或韩文汉�
 
 创意工坊上没有找到适用于 1.37 的日文翻译。Mei 能显示我们的日文测试文字，但尚未用完整的翻译测试。
 
-Mei 还让存档名保留原文（如 `奥斯曼1444_11_11.eu4`），Steam 好友能看懂你的国家名，日期和战役标题也按汉化的语序显示（`1719年3月17日`、`Medine战役`）。日期已在游戏中用 Steam 上的简体中文 Mod 和 Korean Language Mod 测试。Korean Language Mod 的日期从 0.8.0 之后的 Mei 版本起按它的语序显示，它的战役标题保持游戏原来的顺序。
+Mei 还让存档名保留原文（如 `奥斯曼1444_11_11.eu4`），Steam 好友能看懂你的国家名，日期和战役标题也按汉化的语序显示（`1719年3月17日`、`Medine战役`）。日期已在游戏中用 Steam 上的简体中文 Mod 和 Korean Language Mod 测试。Korean Language Mod 的日期从 0.8.0 之后的 Mei 版本起按它的语序显示，它的战役标题保持游戏原来的顺序。东亚、满洲和匈牙利文化的君主、继承人、顾问和将领姓氏在前（`朱祁镇`、`爱新觉罗 玄烨`），见设置“姓氏在前”。
 
 ## 出现问题时
 

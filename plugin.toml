@@ -4,15 +4,27 @@ version = "0.9.1"
 authors = ["VulonLok (EU4 Unicode Patch)", "Happy Dwarf Team"]
 description = "Chinese, Japanese and Korean text for a translation mod: UTF-8 and EU4DLL encodings, fonts, line breaks, pinyin search and typing."
 api = 2
-anvil = ">=1.10.0"
+anvil = ">=1.22.0"
 entry = "mei.dll"
 # Early: the original's lexer and localisation hooks must be in place before the
 # game reads its data (later steps).
 phase = "early"
 symbols = "symbols.toml"
 settings = "settings.toml"
-# Text, input and search only. Name order, which changes generated characters,
-# is planned as a separate plugin.
+# Text, input and search, and names in another order where they show. The names
+# of new people, which the game keeps in saves, are the module below.
 affects_gameplay = false
 issues = "https://github.com/happy-dwarf-team/mei/issues"
 repository = "https://github.com/happy-dwarf-team/mei"
+
+# Names of generated people family name first (src/names.hpp). The game writes them into
+# saves, and two multiplayer clients could name the same person differently: it changes
+# the game's state, so Anvil suspends it in ironman and multiplayer unless the player
+# opts in (Anvil 1.22, modules).
+[[modules]]
+id = "generated_names"
+name = "Family names first for new people"
+description = "New advisors, generals, mercenary leaders and rulers without a dynasty get their family name first in the same way, when Family names first is on. The game keeps these names in saves, so Anvil pauses this in ironman and multiplayer unless you allow it."
+affects_gameplay = true
+allow_ironman = "opt-in"
+allow_multiplayer = "opt-in"
