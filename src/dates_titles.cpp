@@ -21,6 +21,7 @@ using DateJoin = void*(void* result, const void* month, const void* year);
 anvil::FunctionHook<DateFormat> g_topbar_date;
 anvil::FunctionHook<DateJoin> g_end_of_month, g_claim_strength, g_rebel, g_month_year, g_game_setup;
 anvil::HookOf<sym::format_localized_battle_title> g_combat_title;
+anvil::HookOf<sym::year_first_date> g_year_first_date;
 sym::Types::assign_editor_prefix::Pointer g_assign = nullptr;
 
 std::string_view text(const void* value) {
@@ -36,13 +37,20 @@ void assign(void* target, const std::string& value) {
 void* topbar_date(const void* date, void* result, const void* format) noexcept {
     void* output = g_topbar_date.next(date, result, format);
     try {
-        const std::string_view value = text(output);
-        const auto first = value.find(' '), last = value.rfind(' ');
-        if (first != std::string_view::npos && last > first)
-            assign(output, cjk_date(value.substr(0, first), value.substr(first + 1, last - first - 1),
-                                    value.substr(last + 1)));
+        assign(output, cjk_spaced_date(text(output), DateOrder::day_first));
     } catch (...) {
         // The game's text stays.
+    }
+    return output;
+}
+
+// The year, the month and the day, joined by spaces in code (0x6E5DC0): "1444 11月 11" in the
+// history window, the ledger's ruler pages and the end-of-game dialog.
+void* year_first_date(const void* date, void* result) noexcept {
+    void* output = g_year_first_date.next(date, result);
+    try {
+        assign(output, cjk_spaced_date(text(output), DateOrder::year_first));
+    } catch (...) {
     }
     return output;
 }
@@ -92,7 +100,8 @@ std::size_t load_dates_titles(anvil::Host& host) {
     host.redirect(g_rebel, sym::rebel_date_call_12ba0e6, month_year<g_rebel>);
     host.redirect(g_game_setup, sym::game_setup_date_call_1133a58, month_year<g_game_setup>);
     host.hook(g_combat_title, sym::format_localized_battle_title, combat_title);
-    return 7;
+    host.hook(g_year_first_date, sym::year_first_date, year_first_date);
+    return 8;
 }
 
 }  // namespace unicode_patch

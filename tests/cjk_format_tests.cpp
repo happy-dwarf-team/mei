@@ -25,6 +25,21 @@ int cjk_format_tests() {
     using unicode_patch::cjk_combat_title;
     using unicode_patch::cjk_date;
     using unicode_patch::cjk_month_year;
+    using unicode_patch::cjk_spaced_date;
+    using unicode_patch::DateOrder;
+
+    // The game's spaced dates: the top bar's "d m y" and 0x6E5DC0's "y m d".
+    check(cjk_spaced_date(utf8(u8"11 11月 1444"), DateOrder::day_first) == utf8(u8"1444年11月11日"), "top bar");
+    check(cjk_spaced_date(utf8(u8"1444 11月 11"), DateOrder::year_first) == utf8(u8"1444年11月11日"),
+          "year first in Chinese and Japanese");
+    check(cjk_spaced_date(utf8(u8"1356 十月 8"), DateOrder::year_first) == utf8(u8"1356年十月8日"), "year first, month in characters");
+    check(cjk_spaced_date(utf8(u8"1444 11월 11"), DateOrder::year_first) == utf8(u8"1444년 11월 11일"), "year first in Korean");
+    check(cjk_spaced_date(utf8(u8"1444 11±ÈÖ 11"), DateOrder::year_first) == utf8(u8"1444¥ÀÒ 11±ÈÖ 11±ÎÖ"),
+          "year first in the Korean mod's letters");
+    check(cjk_spaced_date("1444 November 11", DateOrder::year_first).empty(), "an English month keeps the game's date");
+    check(cjk_spaced_date(utf8(u8"-2560 3月 1"), DateOrder::year_first).empty(), "a year before the era keeps the game's date");
+    check(cjk_spaced_date(utf8(u8"1444 11月"), DateOrder::year_first).empty(), "two parts");
+    check(cjk_spaced_date("", DateOrder::year_first).empty(), "nothing");
 
     check(cjk_date("11", utf8(u8"11月"), "1444") == utf8(u8"1444年11月11日"), "Chinese and Japanese date");
     check(cjk_date("8", utf8(u8"十月"), "1356") == utf8(u8"1356年十月8日"), "a month in characters");

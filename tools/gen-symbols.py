@@ -174,9 +174,12 @@ INLINE = {
     "editor_restricted_characters": (0x1D91328, 'type = "char"',
                                      "the seven characters a restricted text field refuses (consume_editor_commit)"),
 }
-# Game functions this plugin hooks whole where the original replaces a block in their loop, with
-# their C signatures: one call per text instead of one block per byte (lab #140).
+# Game functions this plugin hooks whole, with their C signatures: where the original replaces a block in
+# their loop (one call per text instead of one block per byte, lab #140), or for a feature the original lacks.
 OWN_HOOKS = {
+    "year_first_date": (0x6E5DC0, "void* (const void* date, void* result)",
+                        "a date as year, month and day (1444 November 11), built in code: the history window, "
+                        "the ledger's ruler pages and the end-of-game dialog"),
     "lower_ascii_text": (0x15503F0, "void (char* text, uint64_t size)",
                          "lowers a text in place with the C runtime's tolower up to its first zero or size bytes "
                          "(map_lower_block is its loop body); the plugin replaces it whole and lowers ASCII only"),

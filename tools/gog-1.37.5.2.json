@@ -330,6 +330,7 @@
   "wide_compare_right_return": "0x19E592E",
   "wrap_branch": "0x15903E7",
   "wrap_return": "0x15902DB",
-  "write_filter_call_1536c32": "0x152DB32"
+  "write_filter_call_1536c32": "0x152DB32",
+  "year_first_date": "0x6E5890"
  }
 }

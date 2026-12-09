@@ -1520,6 +1520,16 @@ memory = "read"
 type = "char"
 note = "the seven characters a restricted text field refuses (consume_editor_commit)"
 
+[symbol.year_first_date]
+sha256 = "249557F37076684F0B7824EEC5F71AB0F3752EC0356E14C464CEC3F05A7C3988"
+size = 16
+build."eu4-1.37.5-steam-win64" = { rva = 0x6E5DC0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x6E5890 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x6E5890 }
+memory = "code"
+signature = "void* (const void* date, void* result)"
+note = "a date as year, month and day (1444 November 11), built in code: the history window, the ledger's ruler pages and the end-of-game dialog"
+
 [symbol.lower_ascii_text]
 sha256 = "C4D43C27D1D1338CDADD645D1D8826E3E2C181B72469737625993E0871097D9C"
 size = 16

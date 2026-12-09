@@ -82,6 +82,14 @@ std::string cjk_date(std::string_view day, std::string_view month, std::string_v
     return korean_month_year(*words, month, year) + " " + std::string(day) + std::string(words->day);
 }
 
+std::string cjk_spaced_date(std::string_view text, DateOrder order) {
+    const auto first = text.find(' '), last = text.rfind(' ');
+    if (first == std::string_view::npos || last == first) return {};
+    const std::string_view head = text.substr(0, first), month = text.substr(first + 1, last - first - 1),
+                           tail = text.substr(last + 1);
+    return order == DateOrder::day_first ? cjk_date(head, month, tail) : cjk_date(tail, month, head);
+}
+
 std::string cjk_month_year(std::string_view month, std::string_view year) {
     if (auto chinese = eu4unicode::chinese_month_year(month, year); !chinese.empty()) return chinese;
     month = trim(month);

@@ -43,7 +43,7 @@ that needs the author's agreement.
 | [Map labels](#how-map-labels-are-drawn) | with `utf8_localization` | 16 blocks; the game's two ASCII case functions replaced whole (2 hooks) |
 | [Map name size](#how-map-labels-are-drawn) | `map_name_size` other than 100 | 2 blocks |
 | [Text input](#how-typed-text-reaches-a-field) | `utf8_input` | 5 blocks, 17 hooks, the IME patch |
-| [Dates and combat titles](#how-dates-and-combat-titles-are-reordered) | `cjk_dates`, with `utf8_localization` | 6 redirects, 1 hook |
+| [Dates and combat titles](#how-dates-and-combat-titles-are-reordered) | `cjk_dates`, with `utf8_localization` | 6 redirects, 2 hooks |
 | [Save names](#how-save-names-keep-their-characters) | `utf8_save_names`, with `utf8_localization` | 7 calls, 1 redirect |
 | [Steam Rich Presence](#how-steam-rich-presence-gets-utf-8) | with `utf8_localization` | 1 call (Steam only) |
 
@@ -277,7 +277,8 @@ words.
 | Symbol | The game | Mei |
 | --- | --- | --- |
 | `topbar_date_call_1432256` | the top bar's date text, "d w mw w y" | "1444年11月11日" or "1444년 11월 11일" (the original picks this call by its return address) |
-| `end_of_month_date_call_6e5cef`, `month_year_date_call_6e61b9` | `operator+` of a month ("4月 ," or "4月 ") and a year in the end-of-month and long month-and-year texts (`0x6E5CEF`, `0x6E61B9`) | "1447年4月" or "1447년 4월" (the original's two calls) |
+| `end_of_month_date_call_6e5cef`, `month_year_date_call_6e61b9` | `operator+` of a month ("4月 ," or "4月 ") and a year in the end-of-month and long month-and-year texts (`0x6E5CEF`, `0x6E61B9`); the end-of-month text (`0x6E5B40`) is the date moved to the first of the next month, for truces, guarantees and the like | "1447年4月" or "1447년 4월" (the original's two calls) |
+| `year_first_date` `0x6E5DC0` | year, month and day joined by spaces in code ("1444 11月 11"): the ledger's ruler pages, the province history and the end-of-game dialog | "1444年11月11日" or "1444년 11월 11일" (Mei's own; EU4 Harmony changes it too) |
 | `claim_strength_date_call_a52956`, `rebel_date_call_12ba0e6`, `game_setup_date_call_1133a58` | the same join in a claim's strength, the rebels' outliner entry and the game set-up | the same; EU4DLL changes these three too |
 | `format_localized_battle_title` `0x23A900` | the combat's title: `BATTLE_OF`, `SIEGE_OF` or `OCCUPATION_OF`, a space and the place | place first: "瓦尔纳战役", "君士坦丁堡围攻", "北京占领", "바르나 전투" |
 
