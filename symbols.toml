@@ -1550,6 +1550,26 @@ memory = "code"
 resume = "map_upright_return"
 note = "a country label's glyph along its curve, after its direction is normalized: lea rdx, [rbp]; lea rcx, [rbp+0x320]; the plugin turns the glyph of a one-character label upright"
 
+[symbol.map_curved_scale_block]
+sha256 = "3D3334727CAF425BF22ED4393CD13F38AA7E12E9D640778E3AAFE528BCCF436C"
+size = 8
+build."eu4-1.37.5-steam-win64" = { rva = 0xFD6A6A }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xFD527A }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xFD527A }
+memory = "code"
+resume = "map_curved_scale_return"
+note = "a country label's scale (xmm12 in 0xFD5B70) once the label fits: mov rax, [r12+0x30]; mov [rdi], rax; the plugin multiplies the scale by map_name_size"
+
+[symbol.map_straight_scale_block]
+sha256 = "616D63EDCAFE4E21220E1D5676808DA03089E013E89FC51A5708C68AB0D4BC4A"
+size = 8
+build."eu4-1.37.5-steam-win64" = { rva = 0xFD7457 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xFD5C67 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xFD5C67 }
+memory = "code"
+resume = "map_straight_scale_return"
+note = "a straight label's scale in 0xFD7200: movss xmm2, [rax+0x6b0]; the plugin multiplies it by map_name_size"
+
 [symbol.country_find_call_efc38f]
 build."eu4-1.37.5-steam-win64" = { rva = 0xEFC38F, sha256 = "F40CFEEC99BBE45204609F0B9E5362BCB178BB0AFC50057B1A5414594D6B7EC4", size = 5 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0xEFAB3F, sha256 = "A6BE6CEED5945A053895B082436964CE494D218CE034335C19734E1232F90065", size = 5 }
@@ -1842,6 +1862,15 @@ build."eu4-1.37.5.0-gog-win64" = { rva = 0xFD50D3 }
 memory = "code"
 note = "where a replaced block continues"
 
+[symbol.map_curved_scale_return]
+sha256 = "0D3238FB092CC20C44044A83D302F3F8A9FC934F050CDD3F0449DC33413A408C"
+size = 4
+build."eu4-1.37.5-steam-win64" = { rva = 0xFD6A72 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xFD5282 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xFD5282 }
+memory = "code"
+note = "where a replaced block continues"
+
 [symbol.map_adjust_glyph_return]
 sha256 = "BB2C69A8301A96B35BF57A08310B606A37068D6EC814C6485327DFA964ADBAC4"
 size = 4
@@ -1866,6 +1895,15 @@ size = 4
 build."eu4-1.37.5-steam-win64" = { rva = 0xFD734A }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0xFD5B5A }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0xFD5B5A }
+memory = "code"
+note = "where a replaced block continues"
+
+[symbol.map_straight_scale_return]
+sha256 = "3341C0B64438E69003FBEB0CD9F9C0A4DD518649DE038A010FFBAB8DF278C8E9"
+size = 4
+build."eu4-1.37.5-steam-win64" = { rva = 0xFD745F }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xFD5C6F }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xFD5C6F }
 memory = "code"
 note = "where a replaced block continues"
 

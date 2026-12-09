@@ -17,6 +17,10 @@ std::size_t load_text_blocks(anvil::Host& host, std::vector<anvil::Change>& chan
 // The map label blocks; returns how many.
 std::size_t load_map_blocks(anvil::Host& host, std::vector<anvil::Change>& changes);
 
+// Scales the names on the map by the map_name_size setting, in percent: two blocks,
+// none at 100. Returns how many.
+std::size_t load_map_name_size(anvil::Host& host, std::vector<anvil::Change>& changes, int percent);
+
 // The font loader keeps glyphs above U+00FF (limit, 3 blocks, the font
 // destructor hook); returns how many changes.
 std::size_t load_font_loader(anvil::Host& host, std::vector<anvil::Change>& changes);

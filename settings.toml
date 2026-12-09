@@ -38,6 +38,18 @@ label = "Mei's fonts"
 description = "With a Chinese, Japanese or Korean translation, where the game would use one of its own fonts, which have no such letters, it uses Mei's (Source Han Sans) instead. Without one the game keeps its own fonts. Fonts that a translation mod brings stay."
 restart = true
 
+[setting.map_name_size]
+type = "int"
+# 100: the game's own size, and no block is installed. Scales the mesh, not the
+# font: a bitmap glyph above 100 is drawn larger and softer.
+default = 100
+min = 50
+max = 150
+step = 5
+label = "Map name size (%)"
+description = "Draws the names of countries, provinces and seas on the map larger or smaller than the game does, for Chinese, Japanese and Korean names that are hard to read at the game's size. Names may then run past their territory."
+restart = true
+
 [setting.utf8_input]
 type = "bool"
 # On: typing is part of what Mei is for. The IME's candidate window is not

@@ -190,6 +190,11 @@ OWN_BLOCKS = {
     0xFD4683: ("map_upright_block", 11, 0xFD468E, "map_upright_return",
                "a country label's glyph along its curve, after its direction is normalized: lea rdx, [rbp]; "
                "lea rcx, [rbp+0x320]; the plugin turns the glyph of a one-character label upright"),
+    0xFD6A6A: ("map_curved_scale_block", 8, 0xFD6A72, "map_curved_scale_return",
+               "a country label's scale (xmm12 in 0xFD5B70) once the label fits: mov rax, [r12+0x30]; mov [rdi], rax; "
+               "the plugin multiplies the scale by map_name_size"),
+    0xFD7457: ("map_straight_scale_block", 8, 0xFD745F, "map_straight_scale_return",
+               "a straight label's scale in 0xFD7200: movss xmm2, [rax+0x6b0]; the plugin multiplies it by map_name_size"),
 }
 # Calls the original recognises by where they return on Steam (native_search.cpp, and plugin.cpp
 # for text input): their call instructions, so that the plugin finds them on every build.
