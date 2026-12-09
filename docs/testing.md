@@ -35,10 +35,63 @@ every symbol in `symbols.toml`.
 | 15 Nov | Steam 1.37.5 | Mei 0.8.0; Anvil 1.23.0; Tongs 0.35.0 | Chinese mods, Mei's fonts | [diplomacy country list](#diplomacy-country-list) | full pinyin, initials, mixed input and one typo find the countries |
 | 15 Nov | Steam 1.37.5, GOG 1.37.5.2 | Mei 0.8.0 and [mei#73](https://github.com/happy-dwarf-team/mei/pull/73); Anvil 1.23.0; Tongs 0.35.0 | Chinese mods or the Korean mod, Mei's fonts | [dates](#dates) | Chinese on Steam and GOG; Korean only with mei#73 |
 | 9 Dec | Steam 1.37.5 | Mei 0.9.1 and [mei#123](https://github.com/happy-dwarf-team/mei/pull/123); Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, Mei's fonts | [ledger and message settings](#ledger-and-message-settings) | full pinyin and initials find what the characters find, only with mei#123 |
+| 9 Dec | Steam 1.37.5 | [mei#124](https://github.com/happy-dwarf-team/mei/pull/124); Anvil 1.28.0; Tongs 0.38.0 | the UTF-8 Chinese mod pair, Mei's fonts | [UTF-8 translation mods](#utf-8-translation-mods) | menus, map names, events, search and a save round trip work; `error.log` stays at the game's own lines |
+| 9 Dec | Steam 1.37.5 | [mei#124](https://github.com/happy-dwarf-team/mei/pull/124) and Mei 0.9.1; Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, Mei's fonts, an edited Russia 1719 save | [short names](#short-names) | idea labels and army names cut on whole characters; a mixed-encoding province name found by pinyin |
 
 Never tested: an IME's candidate window and composition, a multiplayer session, a Japanese
 translation mod (none for 1.37 on the Workshop), a text field of several rows, selecting with a
 mouse drag, and long play.
+
+## UTF-8 translation mods
+
+The UTF-8 editions of the Simplified Chinese mod and its supplementary mod (Workshop
+[3813976975](https://steamcommunity.com/sharedfiles/filedetails/?id=3813976975) and
+[3813977176](https://steamcommunity.com/sharedfiles/filedetails/?id=3813977176)), and Mei's fonts
+in a local mod. All 5,764 script files of the supplementary mod (`common`, `events`, `history` and
+the rest) and 146 of the main mod's 157 text files start with a UTF-8 byte order mark. Mei from
+[mei#124](https://github.com/happy-dwarf-team/mei/pull/124) with its defaults, Anvil 1.28.0, Tongs
+0.38.0, Steam 1.37.5, a private profile, 9 Dec. The game ran hidden (a check run, not a timing):
+the times below say only that nothing hung.
+
+| Step | Result |
+| --- | --- |
+| Start to the main menu | about a minute; the menu, its buttons and the mod's logo in Chinese |
+| `error.log` at the menu | 3 lines, the game's own (two areas with the same name) |
+| A new 1444 game as Muscovy | map names, the top bar, the outliner and the start and event windows in Chinese |
+| Province finder (`minimap_panel/button_goto`) | `mosike` finds 莫斯科 (and the capital entry `@MOS 莫斯科`); `kashan` finds 喀山 and 卡申 |
+| Save from the menu with its default name | the field read `莫斯科1444_11_11`; the file `莫斯科1444_11_11.eu4` was written |
+| Load it from the load menu | the menu listed it by its Chinese name and loaded it: Muscovy, 11 November 1444 |
+| Run to 1 June 1445 at speed 5 | reached; `error.log` 11 lines: the 3 above, the news banner's 2 and 3 script errors of `economic_ideas` the game writes without mods |
+
+- EU4 Harmony reports that before its fix these mods filled `error.log` with tens of thousands of
+  lines and the start hung, the byte order marks read as script text. With Mei the log stayed at the
+  game's own lines and the start did not hang, so nothing had to change in Mei for them.
+- Not checked: the same mods without Mei, ironman, GOG, Nation Designer files (see
+  [short names](#short-names)).
+
+## Short names
+
+The two texts the game cuts by bytes ([how short names are cut](how-it-works.md#how-short-names-are-cut))
+and the mixed-text search, in Mei from [mei#124](https://github.com/happy-dwarf-team/mei/pull/124)
+(build `cb1c864`, before its rebase onto `main`, which touched neither hook) against Mei 0.9.1. Both
+with the Simplified Chinese mod, its supplementary mod and Mei's fonts, Anvil 1.28.0, Tongs 0.38.0,
+Steam 1.37.5, a private profile each, hidden check runs, 9 Dec. The armies and the province come from
+the Russia 1719 save, edited: all 48 Russian armies renamed 大明皇家禁卫第一军团 (with a number from
+the second on), and Moskva renamed 匈雅提·亚诺什 with the `·` as the Windows-1252 byte `0xB7` in an
+otherwise UTF-8 name.
+
+| View | Mei 0.9.1 | mei#124 |
+| --- | --- | --- |
+| Nation Designer, the idea picker (45 bytes): 国家水手修正: +25.0%, 海军陆战队上限: +25.0% | drawn `国家水手修正: +25.0%, 海军陆...: +25.0%`; the cut fell inside 战, so the label holds a broken character (read through Tongs it is invalid UTF-8) | whole: 34 columns fit |
+| The idea list (27 bytes): the same idea | `国家水手修正: +2...: +25.0%` | `国家水手修正: +25.0%, 海...: +25.0%`, clipped by the box |
+| The idea list: 正统信仰省份中的思潮传播: +10.0% | `正统信仰省份中的...: +10.0%` | whole |
+| The outliner's armies | every army `大明皇家禁卫...`: the game kept 18 bytes, 6 characters | names of up to 21 columns whole (`大明皇家禁卫第一军团5`), longer ones `大明皇家禁卫第一军...` |
+| The province finder: `xiongyati` | no match: the name read as Windows-1252 letters as a whole | finds 匈雅提·亚诺什 and draws it right |
+
+- Saving a custom nation under its default Chinese name (the capital's: 韦特卢加 with mei#124,
+  基特凯哈基 with 0.9.1) fails in both with the game's "写入国家失败" and writes no file; an ASCII
+  name saves. Not caused by the cut: [mei#127](https://github.com/happy-dwarf-team/mei/issues/127).
+- Not checked: GOG, a navy's name, the tooltip (999 bytes, never cut).
 
 ## Translation mods
 
