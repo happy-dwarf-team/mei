@@ -30,7 +30,6 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 24> kFonts{{
 constexpr std::string_view kPrefix = "gfx/fonts/";
 constexpr std::string_view kMei = "gfx/fonts/mei/";
 
-anvil::HookOf<sym::load_font_atlas> g_load_font;
 sym::Types::resolve_resource::Pointer g_resolve = nullptr;
 sym::Types::assign_editor_prefix::Pointer g_assign = nullptr;
 std::filesystem::path g_game_dir;
@@ -85,7 +84,9 @@ void redirect(eu4unicode::EngineString* path) {
     ++g_replaced;
 }
 
-void on_load_font(void* font) noexcept {
+}  // namespace
+
+void redirect_font(void* font) noexcept {
     // The font's path and its path for the large interface (the original's offsets).
     for (const auto offset : {0xE0, 0x100}) {
         try {
@@ -94,19 +95,15 @@ void on_load_font(void* font) noexcept {
             anvil::Host{}.warn("font redirect failed: {}", e.what());
         }
     }
-    g_load_font.next(font);
 }
 
-}  // namespace
-
-std::size_t load_font_redirect(anvil::Host& host) {
+bool load_font_redirect(anvil::Host& host) {
     wchar_t exe[MAX_PATH]{};
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     g_game_dir = std::filesystem::path(exe).parent_path();
     g_resolve = host.function(sym::resolve_resource);
     g_assign = host.function(sym::assign_editor_prefix);
-    host.hook(g_load_font, sym::load_font_atlas, on_load_font);
-    return 1;
+    return g_resolve && g_assign;
 }
 
 std::string font_redirect_summary() {

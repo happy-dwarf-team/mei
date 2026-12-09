@@ -38,7 +38,7 @@ that needs the author's agreement.
 | [Script and save lexer](#how-scripts-and-saves-keep-eu4dll-names) | `utf8_scripts`, with `utf8_localization` | 5 hooks |
 | [Text drawing and line breaks](#how-text-is-drawn-and-wrapped) | with `utf8_localization` | 36 blocks, 3 line break blocks |
 | [Colour stripping](#how-colour-markers-are-stripped) | with `utf8_localization` | 1 hook |
-| [Font loader](#how-cjk-fonts-load) | with `utf8_localization` | the U+10FFFF limit, the 64 MiB texture limit, 3 blocks, 1 hook, the glyph registry |
+| [Font loader](#how-cjk-fonts-load) | with `utf8_localization` | the U+10FFFF limit, the 64 MiB texture limit, 3 blocks, 2 hooks, the glyph sets |
 | [Mei's fonts](#how-cjk-fonts-load) | `bundled_fonts`, with `utf8_localization` | the font loader's entry, 5 atlases (`tools/meifonts.cpp`, `tools/build-fonts.ps1`) |
 | [Map labels](#how-map-labels-are-drawn) | with `utf8_localization` | 16 blocks; the game's two ASCII case functions replaced whole (2 hooks) |
 | [Map name size](#how-map-labels-are-drawn) | `map_name_size` other than 100 | 2 blocks |
@@ -164,9 +164,13 @@ The game's font loader drops every glyph above U+00FF (`font_codepoint_limit`), 
 
 - the limit becomes U+10FFFF, together with the loader's lookup, allocation and store blocks
   (`font_hooks.asm`);
-- the original's glyph registry (`glyph_registry.cpp`) keeps those glyphs apart from the font's
-  table of 256 (alone, the limit would let the loader write past it); `destroy_font_table` releases
-  them;
+- those glyphs are kept apart from the font's table of 256 (alone, the limit would let the loader
+  write past it), as the original's glyph registry (`glyph_registry.cpp`) does, but once per font
+  page instead of once per font (`src/glyph_sets.cpp`): the fonts that load the same page (the same
+  paths at `font+0xE0` and `font+0x100`) read the same `.fnt`, so the first fills the page's set and
+  the others skip their copies. The Simplified Chinese mod loads 6 files into 46 fonts, and Mei's
+  atlases 5 into 47. Once its font has loaded (`load_font_atlas`) a set is a sorted array, 20 bytes
+  a glyph; `destroy_font_table` releases a font, and the set goes with the page's last font;
 - the texture file limit goes from 16 to 64 MiB (`texture_file_limit`): EU4DLL translation packs and
   Mei's fonts have larger textures.
 
