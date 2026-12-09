@@ -25,3 +25,5 @@ status = "draft"            # "checked" once a native speaker checked it
 "Full pinyin of 5 or more letters still matches with one letter inserted, deleted, replaced or two neighbours swapped." = "5 文字以上のピンインの全綴りは、1 文字の挿入・削除・置き換え、または隣り合う 2 文字の入れ替えがあっても一致します。"
 "Fuzzy pinyin" = "あいまいピンイン"
 "zh/z, ch/c, sh/s, n/l, en/eng and in/ing match each other." = "zh/z、ch/c、sh/s、n/l、en/eng、in/ing を互いに一致させます。"
+"Missing characters from system fonts" = "足りない文字をシステムフォントから"
+"A character that no font of the game or of a translation mod has, such as a rare name or a Chinese save name in the English game, is drawn from a Windows font in the shapes of the translation's language instead of showing as ?. The fonts' own characters stay as they are." = "ゲームや翻訳 MOD のどのフォントにもない文字（珍しい名前や、英語版のゲームでの中国語のセーブ名など）を、? と表示する代わりに、翻訳の言語の字形で Windows のフォントから描きます。フォント自身の文字はそのままです。"

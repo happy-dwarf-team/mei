@@ -1,0 +1,354 @@
+#include "glyph_pages.hpp"
+
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <d3d9.h>
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstring>
+#include <format>
+#include <optional>
+#include <vector>
+
+#include "localisation.hpp"
+#include "system_fonts.hpp"
+
+namespace unicode_patch {
+
+namespace {
+
+// d3dx9_43.dll's functions as eu4.exe imports them.
+using CreateTexture = HRESULT(IDirect3DDevice9*, UINT, UINT, UINT, DWORD, D3DFORMAT, D3DPOOL, IDirect3DTexture9**);
+using LoadSurface = HRESULT(IDirect3DSurface9*, const PALETTEENTRY*, const RECT*, const void*, D3DFORMAT, UINT,
+                            const PALETTEENTRY*, const RECT*, DWORD, D3DCOLOR);
+anvil::FunctionHook<CreateTexture> g_create_texture;
+anvil::FunctionHook<LoadSurface> g_load_surface;
+constexpr DWORD kFilterNone = 1;  // D3DX_FILTER_NONE
+
+// The ink of a map page whose file has no opaque pixels to read it from: the game's map names'.
+constexpr std::uint32_t kMapInk = 0x100C10;
+// A font whose line is taller than this draws map names.
+constexpr std::int32_t kMapLine = 48;
+// The first glyphs drawn and refused are logged; later ones only counted.
+constexpr std::uint64_t kLogged = 20;
+
+std::atomic<std::uint64_t> g_pages{0}, g_strip_bytes{0}, g_full{0}, g_draw_us{0};
+std::atomic<std::uint64_t> g_logged_drawn{0}, g_logged_refused{0}, g_other_formats{0};
+
+std::string ascii_lower(std::string_view text) {
+    std::string lower(text);
+    std::transform(lower.begin(), lower.end(), lower.begin(),
+                   [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; });
+    return lower;
+}
+
+std::string scalar_text(std::uint32_t scalar) { return std::format("U+{:04X}", scalar); }
+
+class Page final : public GlyphSource {
+public:
+    // The game owns the texture: a font page lives as long as its fonts, which this page's set does
+    // not outlive, so it is neither referenced nor released here.
+    IDirect3DTexture9* texture = nullptr;
+    PageFormat format = PageFormat::argb;
+    D3DPOOL pool = D3DPOOL_DEFAULT;
+    bool autogen = false;
+    std::uint32_t levels = 1, width = 0, height = 0, file_height = 0, align = 4;
+    std::optional<std::uint32_t> file_ink;
+    // Set at the end of the font's load.
+    std::string path;
+    FontLine line;
+    bool map = false, bold = false;
+    std::uint32_t ink = 0xFFFFFF;
+    ShelfPacker packer;
+    bool full = false;
+
+    bool draw(std::uint32_t scalar, const GlyphLookup& own, NativeGlyph& record) noexcept override {
+        const auto start = std::chrono::steady_clock::now();
+        const bool drawn = draw_glyph(scalar, own, record);
+        const auto us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start);
+        g_draw_us.fetch_add(static_cast<std::uint64_t>(us.count()), std::memory_order_relaxed);
+        auto& logged = drawn ? g_logged_drawn : g_logged_refused;
+        if (logged.fetch_add(1, std::memory_order_relaxed) < kLogged) {
+            try {
+                if (drawn)
+                    anvil::Host{}.info("run-time glyph {} on {} ({}x{} at {},{}, advance {}), {} us", scalar_text(scalar),
+                                       path, record.width, record.height, record.x, record.y, record.advance,
+                                       us.count());
+                else
+                    anvil::Host{}.info("run-time glyph {} on {}: {}", scalar_text(scalar), path,
+                                       full ? "the page's strip is full" : "no system font has it");
+            } catch (...) {
+            }
+        }
+        return drawn;
+    }
+
+private:
+    // The reference glyph's ink box in the system face, per language and em.
+    std::optional<InkBox> reference_box;
+    std::uint32_t reference_scalar = 0;
+    CjkLanguage reference_language = CjkLanguage::simplified;
+    float reference_em = 0;
+
+    bool draw_glyph(std::uint32_t scalar, const GlyphLookup& own, NativeGlyph& record) noexcept {
+        if (full) return false;
+        const auto language = translation_language();
+        const NativeGlyph* reference = nullptr;
+        std::uint32_t reference_of = 0;
+        for (const auto s : reference_scalars())
+            if ((reference = own.find(s)) != nullptr) {
+                reference_of = s;
+                break;
+            }
+        const float em = fit_em(reference, line, system_face_metrics(language, bold));
+        const InkBox* reference_ink = nullptr;
+        if (reference) {
+            if (reference_scalar != reference_of || reference_language != language || reference_em != em) {
+                const auto glyph = draw_system_glyph(reference_of, language, em, bold);
+                reference_box = glyph ? std::optional<InkBox>(glyph->box) : std::nullopt;
+                reference_scalar = reference_of;
+                reference_language = language;
+                reference_em = em;
+            }
+            if (reference_box && reference_box->width) reference_ink = &*reference_box;
+        }
+        auto glyph = draw_system_glyph(scalar, language, em, bold);
+        if (!glyph) return false;
+        if (!glyph->box.width) {  // no ink: only its advance
+            record = fit_glyph(glyph->box, 0, 0, reference_ink ? reference : nullptr, reference_ink, line);
+            return true;
+        }
+        const auto cell = packer.place(glyph->box.width + 2, glyph->box.height + 2);
+        if (!cell) {
+            full = true;
+            g_full.fetch_add(1, std::memory_order_relaxed);
+            return false;
+        }
+        auto coverage = place_coverage(glyph->coverage, 1, 1, cell->width, cell->height);
+        if (!map) apply_tone(coverage, light_tone());
+        if (!upload(*cell, std::move(coverage))) return false;
+        record = fit_glyph(glyph->box, cell->x + 1, cell->y + 1, reference_ink ? reference : nullptr, reference_ink,
+                           line);
+        return true;
+    }
+
+    // The cell on each level of the page: level 0 and, without automatic mips, the levels below
+    // as far as the cell keeps whole blocks.
+    bool upload(const ShelfPacker::Cell& cell, Coverage coverage) noexcept {
+        try {
+            IDirect3DDevice9* device = nullptr;
+            if (FAILED(texture->GetDevice(&device)) || !device) return false;
+            const auto d3d_format = static_cast<D3DFORMAT>(format);
+            const bool block = block_format(format);
+            bool ok = true;
+            const std::uint32_t last = autogen ? 0 : levels - 1;
+            for (std::uint32_t level = 0; level <= last && ok; ++level) {
+                const auto w = cell.width >> level, h = cell.height >> level;
+                const auto x = cell.x >> level, y = cell.y >> level;
+                if (!w || !h || (block && (w % 4 || h % 4 || x % 4 || y % 4))) break;
+                if (level > 0) coverage = half_coverage(coverage);
+                const auto pitch = cell_pitch(format, w);
+                const auto rows = cell_rows(format, h);
+                std::vector<std::uint8_t> data(pitch * rows);
+                encode_cell(format, coverage, ink, data.data(), pitch);
+                IDirect3DSurface9* target = nullptr;
+                if (FAILED(texture->GetSurfaceLevel(level, &target)) || !target) {
+                    ok = false;
+                    break;
+                }
+                const auto copy = [&](const D3DLOCKED_RECT& locked) {
+                    const auto row_bytes = std::min<std::size_t>(pitch, static_cast<std::size_t>(locked.Pitch));
+                    for (std::size_t r = 0; r < rows; ++r)
+                        std::memcpy(static_cast<std::uint8_t*>(locked.pBits) + r * locked.Pitch, data.data() + r * pitch,
+                                    row_bytes);
+                };
+                if (pool != D3DPOOL_DEFAULT) {
+                    const RECT area{static_cast<LONG>(x), static_cast<LONG>(y), static_cast<LONG>(x + w),
+                                    static_cast<LONG>(y + h)};
+                    D3DLOCKED_RECT locked{};
+                    ok = SUCCEEDED(target->LockRect(&locked, &area, 0));
+                    if (ok) {
+                        copy(locked);
+                        target->UnlockRect();
+                    }
+                } else {
+                    IDirect3DSurface9* staging = nullptr;
+                    ok = SUCCEEDED(device->CreateOffscreenPlainSurface(w, h, d3d_format, D3DPOOL_SYSTEMMEM, &staging,
+                                                                       nullptr)) &&
+                         staging;
+                    if (ok) {
+                        D3DLOCKED_RECT locked{};
+                        ok = SUCCEEDED(staging->LockRect(&locked, nullptr, 0));
+                        if (ok) {
+                            copy(locked);
+                            staging->UnlockRect();
+                            const POINT at{static_cast<LONG>(x), static_cast<LONG>(y)};
+                            ok = SUCCEEDED(device->UpdateSurface(staging, nullptr, target, &at));
+                        }
+                        staging->Release();
+                    }
+                }
+                target->Release();
+            }
+            if (ok && autogen) texture->GenerateMipSubLevels();
+            device->Release();
+            return ok;
+        } catch (...) {
+            return false;
+        }
+    }
+};
+
+// The font being loaded on this thread and the page made meanwhile.
+struct Loading {
+    bool active = false;
+    std::shared_ptr<Page> page;
+};
+thread_local Loading t_loading;
+
+HRESULT create_texture(IDirect3DDevice9* device, UINT width, UINT height, UINT mips, DWORD usage, D3DFORMAT d3d_format,
+                       D3DPOOL pool, IDirect3DTexture9** out) noexcept {
+    auto& loading = t_loading;
+    if (!loading.active || loading.page || !device || !out)
+        return g_create_texture.next(device, width, height, mips, usage, d3d_format, pool, out);
+    const auto format = page_format(static_cast<std::uint32_t>(d3d_format));
+    if (!format) {
+        g_other_formats.fetch_add(1, std::memory_order_relaxed);
+        return g_create_texture.next(device, width, height, mips, usage, d3d_format, pool, out);
+    }
+    D3DCAPS9 caps{};
+    const UINT max_height = SUCCEEDED(device->GetDeviceCaps(&caps)) ? caps.MaxTextureHeight : 0;
+    const bool autogen = (usage & D3DUSAGE_AUTOGENMIPMAP) != 0;
+    const bool mipped = autogen || mips != 1;
+    // A page of at most 1024 rows (the game's own are 256 to 1024) gets the smaller strip.
+    const auto rows = strip_rows(height, height <= 1024, mipped, max_height);
+    if (!rows) return g_create_texture.next(device, width, height, mips, usage, d3d_format, pool, out);
+    auto hr = g_create_texture.next(device, width, height + rows, mips, usage, d3d_format, pool, out);
+    if (FAILED(hr) || !*out) return g_create_texture.next(device, width, height, mips, usage, d3d_format, pool, out);
+    D3DSURFACE_DESC desc{};
+    if (FAILED((*out)->GetLevelDesc(0, &desc)) || desc.Format != d3d_format || desc.Height < height + rows ||
+        desc.Width < width) {
+        // Not a page this module can draw on: the game's own texture instead.
+        (*out)->Release();
+        *out = nullptr;
+        return g_create_texture.next(device, width, height, mips, usage, d3d_format, pool, out);
+    }
+    auto page = std::make_shared<Page>();
+    page->texture = *out;
+    page->format = *format;
+    page->pool = pool;
+    page->autogen = autogen;
+    page->levels = (*out)->GetLevelCount();
+    page->width = desc.Width;
+    page->height = desc.Height;
+    page->file_height = height;
+    page->align = mipped ? 32 : 4;
+    loading.page = std::move(page);
+    return hr;
+}
+
+HRESULT load_surface(IDirect3DSurface9* target, const PALETTEENTRY* target_palette, const RECT* target_rect,
+                     const void* source, D3DFORMAT source_format, UINT source_pitch, const PALETTEENTRY* source_palette,
+                     const RECT* source_rect, DWORD filter, D3DCOLOR color_key) noexcept {
+    const auto pass = [&] {
+        return g_load_surface.next(target, target_palette, target_rect, source, source_format, source_pitch,
+                                   source_palette, source_rect, filter, color_key);
+    };
+    auto& loading = t_loading;
+    if (!loading.active || !loading.page || target_rect || !source_rect || !target || !source) return pass();
+    auto& page = *loading.page;
+    D3DSURFACE_DESC desc{};
+    if (FAILED(target->GetDesc(&desc)) || desc.Format != source_format ||
+        static_cast<std::uint32_t>(source_format) != static_cast<std::uint32_t>(page.format))
+        return pass();
+    if (source_rect->left != 0 || source_rect->top != 0 || source_rect->right <= 0 || source_rect->bottom <= 0)
+        return pass();
+    const auto file_width = static_cast<UINT>(source_rect->right), file_height = static_cast<UINT>(source_rect->bottom);
+    if (desc.Height <= file_height || desc.Width < file_width) return pass();
+    try {
+        // Level 0: the colour of the file's own glyphs, for a map page's ink.
+        if (desc.Width == page.width && desc.Height == page.height && !page.file_ink)
+            page.file_ink = ink_of(page.format, static_cast<const std::uint8_t*>(source), source_pitch, file_width,
+                                   file_height, kMapInk);
+        const bool block = block_format(page.format);
+        if (!block || file_height % 4 == 0) {
+            const RECT file{0, 0, static_cast<LONG>(file_width), static_cast<LONG>(file_height)};
+            const auto hr = g_load_surface.next(target, target_palette, &file, source, source_format, source_pitch,
+                                                source_palette, source_rect, filter, color_key);
+            // The strip: transparent (a zero block is transparent black in DXT3 and DXT5).
+            const auto strip_rows = desc.Height - file_height;
+            const auto pitch = cell_pitch(page.format, desc.Width);
+            std::vector<std::uint8_t> zeros(pitch * cell_rows(page.format, strip_rows));
+            const RECT strip{0, static_cast<LONG>(file_height), static_cast<LONG>(desc.Width),
+                             static_cast<LONG>(desc.Height)};
+            const RECT zero_rect{0, 0, static_cast<LONG>(desc.Width), static_cast<LONG>(strip_rows)};
+            g_load_surface.next(target, nullptr, &strip, zeros.data(), source_format, static_cast<UINT>(pitch), nullptr,
+                                &zero_rect, kFilterNone, 0);
+            return hr;
+        }
+        // A small level whose rows end inside a block: the file's rows and the strip's zeros in one copy.
+        const auto source_rows = cell_rows(page.format, file_height);
+        std::vector<std::uint8_t> padded(static_cast<std::size_t>(source_pitch) * cell_rows(page.format, desc.Height));
+        std::memcpy(padded.data(), source, static_cast<std::size_t>(source_pitch) * source_rows);
+        const RECT whole{0, 0, static_cast<LONG>(file_width), static_cast<LONG>(desc.Height)};
+        return g_load_surface.next(target, target_palette, nullptr, padded.data(), source_format, source_pitch,
+                                   source_palette, &whole, filter, color_key);
+    } catch (...) {
+        return pass();
+    }
+}
+
+}  // namespace
+
+bool load_glyph_pages(anvil::Host& host) {
+    try {
+        host.replace_import(g_create_texture, "d3dx9_43.dll", "D3DXCreateTexture", create_texture);
+        host.replace_import(g_load_surface, "d3dx9_43.dll", "D3DXLoadSurfaceFromMemory", load_surface);
+        return true;
+    } catch (const std::exception& e) {
+        g_create_texture.remove();
+        g_load_surface.remove();
+        host.warn("run-time glyphs off: {}", e.what());
+        return false;
+    }
+}
+
+void begin_font_page() noexcept {
+    t_loading.active = true;
+    t_loading.page.reset();
+}
+
+std::shared_ptr<GlyphSource> end_font_page(std::string_view path, FontLine line) noexcept {
+    auto page = std::move(t_loading.page);
+    t_loading = {};
+    if (!page) return nullptr;
+    try {
+        page->path = std::string(path);
+        page->line = line;
+        page->map = line.line_height > kMapLine;
+        const auto lower = ascii_lower(path);
+        page->bold = lower.find("bold") != std::string::npos;
+        page->ink = page->map ? page->file_ink.value_or(kMapInk) : 0xFFFFFF;
+        page->packer = ShelfPacker(page->width, page->file_height, page->height, page->align);
+        g_pages.fetch_add(1, std::memory_order_relaxed);
+        g_strip_bytes.fetch_add(cell_pitch(page->format, page->width) *
+                                    cell_rows(page->format, page->height - page->file_height),
+                                std::memory_order_relaxed);
+        return page;
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+std::string glyph_pages_summary() {
+    const auto usage = glyph_set_usage();
+    return std::format("run-time glyphs ({}): {} pages with a strip ({} KiB of level 0), {} glyphs drawn from system "
+                       "fonts and {} refused in {} ms, {} pages full, {} pages in other formats",
+                       language_name(translation_language()), g_pages.load(), g_strip_bytes.load() / 1024, usage.drawn,
+                       usage.refused, g_draw_us.load() / 1000, g_full.load(), g_other_formats.load());
+}
+
+}  // namespace unicode_patch

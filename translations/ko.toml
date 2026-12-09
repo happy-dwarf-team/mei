@@ -25,3 +25,5 @@ status = "draft"            # "checked" once a native speaker checked it
 "Full pinyin of 5 or more letters still matches with one letter inserted, deleted, replaced or two neighbours swapped." = "5글자 이상의 전체 병음은 한 글자를 넣거나 빼거나 바꾸거나 이웃한 두 글자를 바꿔도 찾습니다."
 "Fuzzy pinyin" = "퍼지 병음"
 "zh/z, ch/c, sh/s, n/l, en/eng and in/ing match each other." = "zh/z, ch/c, sh/s, n/l, en/eng, in/ing를 서로 같은 것으로 찾습니다."
+"Missing characters from system fonts" = "시스템 글꼴로 빠진 글자 채우기"
+"A character that no font of the game or of a translation mod has, such as a rare name or a Chinese save name in the English game, is drawn from a Windows font in the shapes of the translation's language instead of showing as ?. The fonts' own characters stay as they are." = "게임이나 번역 모드의 어떤 글꼴에도 없는 글자(드문 이름, 영어판 게임의 중국어 저장 이름 등)를 ?로 표시하는 대신 번역 언어의 글자 모양으로 Windows 글꼴에서 그립니다. 글꼴 자체의 글자는 그대로입니다."

@@ -25,6 +25,7 @@
 #include "engine_string.hpp"
 #include "formatted_text.hpp"
 #include "fonts.hpp"
+#include "glyph_pages.hpp"
 #include "glyph_sets.hpp"
 #include "text_drawing.hpp"
 
@@ -78,11 +79,16 @@ void load_float(AnvilXmm& xmm, std::uintptr_t address) noexcept {
 // The game's own glyph lookup: the font's table of 256 glyph pointers.
 // The glyph of a character: the font's own record above U+00FF when the font
 // loader stored one (the original's find_supplementary_glyph, without its
-// paragraph and atlas glyphs), else the game's table of 256 glyph pointers.
+// paragraph and atlas glyphs), else one drawn from a system font onto the font's
+// page (glyph_pages.hpp), else the game's table of 256 glyph pointers.
 std::uintptr_t glyph(std::uintptr_t table, const Glyph& g) noexcept {
-    if (g.scalar > 0xFF)
-        if (const auto* own = find_glyph(reinterpret_cast<void* const*>(table), g.scalar))
-            return reinterpret_cast<std::uintptr_t>(own);
+    if (g.scalar > 0xFF) {
+        const auto fonts_table = reinterpret_cast<void* const*>(table);
+        if (const auto* own = find_glyph(fonts_table, g.scalar)) return reinterpret_cast<std::uintptr_t>(own);
+        // A Latin letter with a plain form keeps it, in the font's own look.
+        if (!plain_letter(g.scalar))
+            if (const auto* drawn = draw_glyph(fonts_table, g.scalar)) return reinterpret_cast<std::uintptr_t>(drawn);
+    }
     const auto native = at<std::uintptr_t>(table + g.index * 8);
     // A font without this glyph (Mei's atlases have no Š, š, Ž, ž or Ÿ) draws its plain
     // letter, as the game's own conversion to Windows-1252 would have written it.
@@ -737,16 +743,22 @@ void lower_text(char* text, std::uint64_t size) noexcept {
 std::uintptr_t font_table(Cpu& c) noexcept { return at<std::uintptr_t>(c.rbp + 0x1130) + 0x120; }
 
 // The font's page: its path and its path for the large interface (font+0xE0, font+0x100),
-// from which the game loads the page's texture and .fnt. Kept for the font being read.
+// from which the game loads the page's texture and .fnt.
+std::string page_key(std::uintptr_t font) {
+    std::string key(engine_text(font + 0xE0));
+    key.push_back('\n');
+    key.append(engine_text(font + 0x100));
+    return key;
+}
+
+// The page of the font being read, kept for its lines.
 std::string_view font_page(Cpu& c) noexcept {
     thread_local std::uintptr_t font = 0;
     thread_local std::string key;
     const auto current = at<std::uintptr_t>(c.rbp + 0x1130);
     if (current != font) {
         try {
-            key.assign(engine_text(current + 0xE0));
-            key.push_back('\n');
-            key.append(engine_text(current + 0x100));
+            key = page_key(current);
             font = current;
         } catch (...) {
             font = 0;
@@ -799,19 +811,33 @@ void destroy_font_table(void* table) noexcept {
 }
 
 // The font loader's entry (0x15953C0): Mei's fonts take the place of the game's first
-// (fonts.cpp), and once the font has loaded its page's set is sealed.
+// (fonts.cpp), a page it makes gets a strip for glyphs from system fonts (glyph_pages.cpp),
+// and once the font has loaded its page's set is sealed.
 anvil::HookOf<sym::load_font_atlas> g_load_font;
 bool g_redirect = false;
+bool g_system_glyphs = false;
 
 void load_font(void* font) noexcept {
     if (g_redirect) redirect_font(font);
+    if (g_system_glyphs) begin_font_page();
     g_load_font.next(font);
-    seal_glyph_font(reinterpret_cast<void* const*>(static_cast<std::byte*>(font) + 0x120));
+    const auto address = reinterpret_cast<std::uintptr_t>(font);
+    const auto table = reinterpret_cast<void* const*>(address + 0x120);
+    if (g_system_glyphs) {
+        try {
+            const FontLine line{at<std::int32_t>(address + 0x960), at<std::int32_t>(address + 0x964)};
+            if (auto source = end_font_page(engine_text(address + 0xE0), line))
+                attach_glyph_source(table, page_key(address), std::move(source));
+        } catch (...) {
+        }
+    }
+    seal_glyph_font(table);
 }
 
 }  // namespace
 
-std::size_t load_font_loader(anvil::Host& host, std::vector<anvil::Change>& changes, bool redirect) {
+std::size_t load_font_loader(anvil::Host& host, std::vector<anvil::Change>& changes, bool redirect,
+                             bool system_glyphs) {
     const auto address = [&](const auto& symbol) { return reinterpret_cast<std::uintptr_t>(host.address(symbol)); };
     g.font_allocate = address(sym::font_allocate);
     g.font_duplicate = address(sym::font_duplicate);
@@ -827,8 +853,9 @@ std::size_t load_font_loader(anvil::Host& host, std::vector<anvil::Change>& chan
     changes.push_back(host.replace_block(sym::font_store_block, font_store));
     host.hook(g_destroy_font, sym::destroy_font_table, destroy_font_table);
     g_redirect = redirect && load_font_redirect(host);
+    g_system_glyphs = system_glyphs && load_glyph_pages(host);
     host.hook(g_load_font, sym::load_font_atlas, load_font);
-    return changes.size() - start + 2;
+    return changes.size() - start + 2 + (g_system_glyphs ? 2 : 0);
 }
 
 std::size_t load_map_blocks(anvil::Host& host, std::vector<anvil::Change>& changes) {

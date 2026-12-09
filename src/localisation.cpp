@@ -4,6 +4,7 @@
 #include <atomic>
 #include <format>
 #include <optional>
+#include <utility>
 
 #include "native_legacy_import.hpp"
 #include "native_yaml.hpp"
@@ -17,10 +18,19 @@ ParseYaml g_parse_yaml = nullptr;
 ImportWarning g_warn = nullptr;
 RegisterText g_register = nullptr;
 std::atomic<std::uint64_t> g_values{0}, g_signed_files{0}, g_logged{0}, g_rejected_values{0}, g_cjk{0};
+std::atomic<std::uint64_t> g_kana{0}, g_hangul{0}, g_simplified{0}, g_traditional{0};
 
 // Every value the import stores, in UTF-8: counted when it has CJK characters.
 void register_counted(void* collection, const char* key, const char* value, int line, int version, bool replace) {
-    if (value && has_cjk(value)) g_cjk.fetch_add(1, std::memory_order_relaxed);
+    if (value && has_cjk(value)) {
+        g_cjk.fetch_add(1, std::memory_order_relaxed);
+        LanguageCounts counts;
+        count_language(value, counts);
+        if (counts.kana) g_kana.fetch_add(1, std::memory_order_relaxed);
+        if (counts.hangul) g_hangul.fetch_add(1, std::memory_order_relaxed);
+        if (counts.simplified) g_simplified.fetch_add(1, std::memory_order_relaxed);
+        if (counts.traditional) g_traditional.fetch_add(1, std::memory_order_relaxed);
+    }
     g_register(collection, key, value, line, version, replace);
 }
 
@@ -104,6 +114,72 @@ bool has_cjk(std::string_view utf8) noexcept {
         i += length;
     }
     return false;
+}
+
+namespace {
+
+// Characters only one of the two Chinese scripts writes, in pairs (Simplified, Traditional);
+// Japanese writes some of the simplified ones too, but its values have kana.
+constexpr std::pair<char32_t, char32_t> kScriptPairs[] = {
+    {U'们', U'們'}, {U'这', U'這'}, {U'国', U'國'}, {U'说', U'說'}, {U'时', U'時'}, {U'会', U'會'},
+    {U'个', U'個'}, {U'为', U'為'}, {U'对', U'對'}, {U'发', U'發'}, {U'经', U'經'}, {U'过', U'過'},
+    {U'东', U'東'}, {U'动', U'動'}, {U'学', U'學'}, {U'长', U'長'}, {U'门', U'門'}, {U'问', U'問'},
+    {U'间', U'間'}, {U'军', U'軍'}, {U'战', U'戰'}, {U'领', U'領'}, {U'万', U'萬'}, {U'头', U'頭'},
+    {U'实', U'實'}, {U'现', U'現'}, {U'进', U'進'}, {U'还', U'還'}, {U'贸', U'貿'}, {U'权', U'權'},
+};
+
+}  // namespace
+
+void count_language(std::string_view utf8, LanguageCounts& counts) noexcept {
+    bool kana = false, hangul = false, simplified = false, traditional = false;
+    for (std::size_t i = 0; i < utf8.size();) {
+        const auto lead = static_cast<unsigned char>(utf8[i]);
+        std::size_t length = lead < 0x80 ? 1 : lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+        if (length == 1 || i + length > utf8.size()) {
+            ++i;
+            continue;
+        }
+        char32_t code = lead & (0x7F >> length);
+        for (std::size_t k = 1; k < length; ++k) code = (code << 6) | (static_cast<unsigned char>(utf8[i + k]) & 0x3F);
+        i += length;
+        if ((code >= 0x3041 && code <= 0x30FF && code != 0x30FB) || (code >= 0x31F0 && code <= 0x31FF))
+            kana = true;  // hiragana, katakana (not the middle dot Chinese uses too)
+        else if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x1100 && code <= 0x11FF) ||
+                 (code >= 0x3130 && code <= 0x318F))
+            hangul = true;
+        else if (code >= 0x4E00 && code <= 0x9FFF)
+            for (const auto& [s, t] : kScriptPairs) {
+                if (code == s) simplified = true;
+                if (code == t) traditional = true;
+            }
+    }
+    counts.kana += kana;
+    counts.hangul += hangul;
+    counts.simplified += simplified;
+    counts.traditional += traditional;
+}
+
+CjkLanguage pick_language(const LanguageCounts& counts, std::uint64_t cjk_values) noexcept {
+    if (cjk_values && counts.hangul * 4 >= cjk_values) return CjkLanguage::korean;
+    if (cjk_values && counts.kana * 4 >= cjk_values) return CjkLanguage::japanese;
+    if (counts.traditional > counts.simplified) return CjkLanguage::traditional;
+    return CjkLanguage::simplified;
+}
+
+CjkLanguage translation_language() noexcept {
+    const LanguageCounts counts{g_kana.load(std::memory_order_relaxed), g_hangul.load(std::memory_order_relaxed),
+                                g_simplified.load(std::memory_order_relaxed),
+                                g_traditional.load(std::memory_order_relaxed)};
+    return pick_language(counts, g_cjk.load(std::memory_order_relaxed));
+}
+
+const char* language_name(CjkLanguage language) noexcept {
+    switch (language) {
+    case CjkLanguage::traditional: return "Traditional Chinese";
+    case CjkLanguage::japanese: return "Japanese";
+    case CjkLanguage::korean: return "Korean";
+    default: return "Simplified Chinese";
+    }
 }
 
 bool cjk_translation() noexcept { return g_cjk.load(std::memory_order_relaxed) >= kCjkTranslationValues; }
