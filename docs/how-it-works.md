@@ -40,7 +40,7 @@ that needs the author's agreement.
 | [Colour stripping](#how-colour-markers-are-stripped) | with `utf8_localization` | 1 hook |
 | [Font loader](#how-cjk-fonts-load) | with `utf8_localization` | the U+10FFFF limit, the 64 MiB texture limit, 3 blocks, 1 hook, the glyph registry |
 | [Mei's fonts](#how-cjk-fonts-load) | `bundled_fonts`, with `utf8_localization` | the font loader's entry, 5 atlases (`tools/meifonts.cpp`, `tools/build-fonts.ps1`) |
-| [Map labels](#how-map-labels-are-drawn) | with `utf8_localization` | 15 blocks; the game's two ASCII case functions replaced whole (2 hooks) |
+| [Map labels](#how-map-labels-are-drawn) | with `utf8_localization` | 16 blocks; the game's two ASCII case functions replaced whole (2 hooks) |
 | [Text input](#how-typed-text-reaches-a-field) | `utf8_input` | 5 blocks, 17 hooks, the IME patch |
 | [Dates and combat titles](#how-dates-and-combat-titles-are-reordered) | `cjk_dates`, with `utf8_localization` | 6 redirects, 1 hook |
 | [Save names](#how-save-names-keep-their-characters) | `utf8_save_names`, with `utf8_localization` | 7 calls, 1 redirect |
@@ -193,16 +193,22 @@ Which font is used:
 ## How map labels are drawn
 
 Country names on the map come from the localisation and go through their own routines. 15 of the
-original's map blocks (`map_hooks.asm`) decode them as the text blocks do, and two hooks replace the
-case change:
+original's map blocks (`map_hooks.asm`) decode them as the text blocks do, one block of Mei's own
+stands a one-character name upright, and two hooks replace the case change:
 
 | Game routine | Blocks |
 | --- | --- |
 | province labels `0x159DA60` | copy, measure, draw |
 | the label fit `0x159E510` | format, measure, icon end |
-| country labels along their curve `0xFD3850`, `0xFD5B70` | draw, character count (letter spacing divides by characters, not bytes), spacing, advance |
+| country labels along their curve `0xFD3850`, `0xFD5B70` | draw, character count (letter spacing divides by characters, not bytes), spacing, advance; Mei's `map_upright_block` `0xFD4683` (below) |
 | letter spacing `0xFD7200` | copy, glyph, gap end, last character, vertex count |
 | case change of label text `0x14BA7F0`, `0x15503F0` | upper and lower case of ASCII letters only, as in the original (the C runtime's byte-wise change would alter UTF-8 bytes). The original replaces the loop body with a block per byte; Mei hooks both functions whole (mei#61), one call per text |
+
+The curve turns each glyph to its direction at the glyph's place along it, from 0 to 1, and a
+single glyph takes 1, the curve's end, where the curve may hook back: a one-character name such as
+明 lay on its side or upside down. Right after the game normalizes that direction,
+`map_upright_block` gives a name of one character (the count `map_justify_count` keeps) the
+direction (1, 0), so it stands upright; longer names keep their curve.
 
 The original's whole-label shaping, atlas page tags and kerning above U+00FF are not in Mei. Mei's
 map atlas (for Mapfont and tahoma_60) is black, as the map shader takes the atlas colour.
@@ -307,6 +313,7 @@ call and the function are declared absent there.
 - Every address of the original: 91 blocks with their 113 continuations, 57 functions, 29 byte
   patches.
 - The call site of the Rich Presence text.
+- Mei's own block, which the original does not have: `map_upright_block` with its continuation.
 - The game functions Mei calls (`register_imported_text`, `repeat_text`, `append_text`).
 - The copy buffer of the main text routine and the game's operator new (values of their blocks'
   bytes).
