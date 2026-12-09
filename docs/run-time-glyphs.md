@@ -204,6 +204,12 @@ bitmap and stays soft unless the player turns on the setting of decision 1 below
 
 ## Stage 4: map names as distance fields (`feat`)
 
+Built, with no setting of its own: it comes with Mei's fonts
+([how-it-works.md](how-it-works.md#how-a-missing-character-is-drawn)). As built, the changed shader is mounted
+from memory through PhysFS (`PHYSFS_mountMemory`, also exported) before every other source, instead of a hook
+on each read; the page is A8, as large as DXT5 and without its eight levels of alpha a block; and only the
+font named `tahoma_60`, which the game draws map names with, takes Mei's map page.
+
 For Mei's map page (stage 2):
 
 - the glyph's coverage becomes a signed distance (an exact Euclidean transform with a sub-pixel edge,

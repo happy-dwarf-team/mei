@@ -15,6 +15,8 @@
 #include <vector>
 
 #include "localisation.hpp"
+#include "map_field.hpp"
+#include "map_shader.hpp"
 #include "system_fonts.hpp"
 #include "text_pixels.hpp"
 
@@ -66,6 +68,8 @@ public:
     std::optional<std::uint32_t> file_ink;
     // One of Mei's fonts (stage 2): the whole page is drawn, at the font's size.
     bool mei = false, mei_map = false;
+    // Stage 4: the map page holds its glyphs' distance fields, which the map names' shader draws.
+    bool field = false;
     // Stage 3: pixels a GUI unit of its fonts takes (one of Mei's interface pages above UI scale 1).
     float dense = 1.0f;
     // One of Mei's: its fonts' line in GUI units, which is the em of their glyphs.
@@ -177,20 +181,35 @@ private:
             record = fit_glyph(glyph->box, 0, 0, reference_ink ? reference : nullptr, reference_ink, line);
             return true;
         }
-        const auto cell = packer.place(glyph->box.width + 2, glyph->box.height + 2);
+        // A field reaches kFieldSpread texels past the ink, where the outline is drawn, and ends in
+        // nothing; a plain glyph gets an empty texel around it.
+        const std::uint32_t margin = field ? 0 : 1;
+        if (field) {
+            try {
+                glyph->coverage = distance_field(glyph->coverage, kFieldSpread);
+            } catch (...) {
+                last_failure = "no memory for its distance field";
+                return false;
+            }
+            glyph->box.left -= static_cast<std::int32_t>(kFieldSpread);
+            glyph->box.top -= static_cast<std::int32_t>(kFieldSpread);
+            glyph->box.width = glyph->coverage.width;
+            glyph->box.height = glyph->coverage.height;
+        }
+        const auto cell = packer.place(glyph->box.width + 2 * margin, glyph->box.height + 2 * margin);
         if (!cell) {
             full = true;
             g_full.fetch_add(1, std::memory_order_relaxed);
             return false;
         }
-        auto coverage = place_coverage(glyph->coverage, 1, 1, cell->width, cell->height);
+        auto coverage = place_coverage(glyph->coverage, margin, margin, cell->width, cell->height);
         if (!map) apply_tone(coverage, light_tone());
         if (!upload(*cell, std::move(coverage))) {
             last_failure = upload_failure.c_str();
             return false;
         }
-        record = fit_glyph(glyph->box, cell->x + 1, cell->y + 1, reference_ink ? reference : nullptr, reference_ink,
-                           line);
+        record = fit_glyph(glyph->box, cell->x + margin, cell->y + margin, reference_ink ? reference : nullptr,
+                           reference_ink, line);
         return true;
     }
 
@@ -318,14 +337,20 @@ HRESULT create_texture(IDirect3DDevice9* device, UINT width, UINT height, UINT m
         const UINT most = std::min(static_cast<UINT>(caps.MaxTextureWidth), max_height);
         const UINT side = loading.mei_map ? std::min(kMeiMapSide, most) : dense_page_side(kMeiSide, loading.density, most);
         const UINT levels = loading.mei_map ? kMeiMapLevels : 1;
-        if (side >= 256) {
+        // The map's page holds distance fields when the map names' shader draws from them (stage 4),
+        // alone in alpha: a DXT5 block's eight levels are too few for a smooth edge.
+        const bool field = loading.mei_map && map_names_from_fields();
+        for (const auto made_as : {field ? PageFormat::a8 : *format, *format}) {
+            if (side < 256) break;
             const auto hr = g_create_texture.next(device, side, side, levels, usage & ~D3DUSAGE_AUTOGENMIPMAP,
-                                                  d3d_format, pool, out);
+                                                  static_cast<D3DFORMAT>(made_as), pool, out);
             D3DSURFACE_DESC desc{};
-            if (SUCCEEDED(hr) && *out && SUCCEEDED((*out)->GetLevelDesc(0, &desc)) && desc.Format == d3d_format) {
+            if (SUCCEEDED(hr) && *out && SUCCEEDED((*out)->GetLevelDesc(0, &desc)) &&
+                desc.Format == static_cast<D3DFORMAT>(made_as)) {
                 auto page = std::make_shared<Page>();
                 page->texture = *out;
-                page->format = *format;
+                page->format = made_as;
+                page->field = field;
                 page->pool = pool;
                 page->levels = (*out)->GetLevelCount();
                 page->width = desc.Width;
@@ -384,18 +409,18 @@ HRESULT load_surface(IDirect3DSurface9* target, const PALETTEENTRY* target_palet
     if (!loading.active || !loading.page || target_rect || !source_rect || !target || !source) return pass();
     auto& page = *loading.page;
     D3DSURFACE_DESC desc{};
-    if (FAILED(target->GetDesc(&desc)) || desc.Format != source_format ||
-        static_cast<std::uint32_t>(source_format) != static_cast<std::uint32_t>(page.format))
+    if (FAILED(target->GetDesc(&desc)) ||
+        static_cast<std::uint32_t>(desc.Format) != static_cast<std::uint32_t>(page.format))
         return pass();
     if (page.mei) {
         // Mei's page: its file has nothing on it, so the whole level is cleared, and with level 0
-        // the levels the file does not have.
+        // the levels the file does not have. A field of 0 is far from any ink.
         try {
             const auto clear = [&](IDirect3DSurface9* surface, UINT w, UINT h) {
                 const auto pitch = cell_pitch(page.format, w);
                 std::vector<std::uint8_t> zeros(pitch * cell_rows(page.format, h));
                 const RECT whole{0, 0, static_cast<LONG>(w), static_cast<LONG>(h)};
-                return g_load_surface.next(surface, nullptr, nullptr, zeros.data(), source_format,
+                return g_load_surface.next(surface, nullptr, nullptr, zeros.data(), desc.Format,
                                            static_cast<UINT>(pitch), nullptr, &whole, filter, 0);
             };
             const auto hr = clear(target, desc.Width, desc.Height);
@@ -415,6 +440,7 @@ HRESULT load_surface(IDirect3DSurface9* target, const PALETTEENTRY* target_palet
             return pass();
         }
     }
+    if (desc.Format != source_format) return pass();
     if (source_rect->left != 0 || source_rect->top != 0 || source_rect->right <= 0 || source_rect->bottom <= 0)
         return pass();
     const auto file_width = static_cast<UINT>(source_rect->right), file_height = static_cast<UINT>(source_rect->bottom);
@@ -488,7 +514,8 @@ std::shared_ptr<GlyphSource> end_font_page(std::string_view path, FontLine line)
         const auto lower = ascii_lower(path);
         page->bold = lower.find("bold") != std::string::npos;
         if (page->mei) {
-            // Mei's map page is black, as the map shader takes the page's colour for the names'.
+            // Mei's map page is black, as the map shader takes the page's colour for the names'; a
+            // page of fields has no colour, the shader draws the ink and the outline.
             page->map = page->mei_map;
             page->ink = page->map ? 0x000000 : 0xFFFFFF;
             g_mei_pages.fetch_add(1, std::memory_order_relaxed);
@@ -511,14 +538,15 @@ std::shared_ptr<GlyphSource> end_font_page(std::string_view path, FontLine line)
 
 std::string glyph_pages_summary() {
     const auto usage = glyph_set_usage();
+    const auto map_names = map_shader_summary();
     return std::format("run-time glyphs ({}): {} pages with a strip ({} KiB of level 0), {} of Mei's fonts ({} KiB of "
                        "level 0, {} of them denser than their GUI units, {} glyphs below U+0100 drawn for them), {} "
                        "glyphs drawn from system fonts and {} refused in {} ms, {} pages full, {} pages in other "
-                       "formats",
+                       "formats{}{}",
                        language_name(translation_language()), g_pages.load(), g_strip_bytes.load() / 1024,
                        g_mei_pages.load(), g_mei_bytes.load() / 1024, g_dense_pages.load(), usage.byte_glyphs,
                        usage.drawn, usage.refused,
-                       g_draw_us.load() / 1000, g_full.load(), g_other_formats.load());
+                       g_draw_us.load() / 1000, g_full.load(), g_other_formats.load(), map_names.empty() ? "" : "; ", map_names);
 }
 
 }  // namespace unicode_patch

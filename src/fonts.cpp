@@ -45,7 +45,11 @@ bool game_font(std::string_view path) {
     return std::filesystem::equivalent(utf8_path(root), g_game_dir, error) && !error;
 }
 
-void redirect(eu4unicode::EngineString* path) {
+// The font the game draws the names on the map with; another font of the map's size is some mod's
+// text in the interface, whose shader does not draw from Mei's map page (map_field.hpp).
+constexpr std::string_view kMapFont = "tahoma_60", kMapPage = "map";
+
+void redirect(eu4unicode::EngineString* path, std::string_view font) {
     const std::string_view requested(path->data(), static_cast<std::size_t>(path->size));
     if (!requested.starts_with(kPrefix) || requested.starts_with(kMei)) return;
     const auto name = requested.substr(kPrefix.size());
@@ -57,7 +61,7 @@ void redirect(eu4unicode::EngineString* path) {
         return;
     }
     const auto atlas = mei_font_for(name, !own);
-    if (atlas.empty()) {
+    if (atlas.empty() || (atlas == kMapPage && font != kMapFont)) {
         if (!own) ++g_kept;
         return;
     }
@@ -85,10 +89,12 @@ void redirect(eu4unicode::EngineString* path) {
 }  // namespace
 
 void redirect_font(void* font) noexcept {
-    // The font's path and its path for the large interface (the original's offsets).
+    // The font's name, its path and its path for the large interface (the original's offsets).
+    const auto* name = reinterpret_cast<const eu4unicode::EngineString*>(static_cast<std::byte*>(font) + 0x18);
     for (const auto offset : {0xE0, 0x100}) {
         try {
-            redirect(reinterpret_cast<eu4unicode::EngineString*>(static_cast<std::byte*>(font) + offset));
+            redirect(reinterpret_cast<eu4unicode::EngineString*>(static_cast<std::byte*>(font) + offset),
+                     {name->data(), static_cast<std::size_t>(name->size)});
         } catch (const std::exception& e) {
             anvil::Host{}.warn("font redirect failed: {}", e.what());
         }
