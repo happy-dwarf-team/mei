@@ -2983,3 +2983,103 @@ build."eu4-1.37.5.2-gog-win64" = { rva = 0x113E6B1, sha256 = "6B77873836AED63C3E
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x113E6B1, sha256 = "6B77873836AED63C3EDE69506FC4ACC62C6D762F97384CD425FE945B5F86E8E1", size = 5 }
 memory = "code"
 note = "call 0x1704D70, Latin-1 accent stripping of a search key; the original NOPs it"
+
+[symbol.achievement_name]
+sha256 = "60A8CBBCECDD5301BA5EE536C926989A57FC19086326286D62288173C89A026D"
+size = 20
+build."eu4-1.37.5-steam-win64" = { rva = 0x95D30 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x95D60 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x95D60 }
+memory = "code"
+signature = "void* (const void* achievement, void* result)"
+note = "constructs an achievement's name in result: the platform's text (Steam's, through its object at achievement_platform_read) narrowed to Windows-1252 when it has one, else the localised name; the plugin prefers the localised name"
+
+[symbol.achievement_description]
+sha256 = "60A8CBBCECDD5301BA5EE536C926989A57FC19086326286D62288173C89A026D"
+size = 20
+build."eu4-1.37.5-steam-win64" = { rva = 0x95ED0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x95F00 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x95F00 }
+memory = "code"
+signature = "void* (const void* achievement, void* result)"
+note = "constructs an achievement's description in result as achievement_name does; the plugin prefers the localised description"
+
+[symbol.sort_achievements]
+sha256 = "808DCFB9885B2571FF5A342B5AF582869AC3D24C2B529194A099C7ABD897BC04"
+size = 17
+build."eu4-1.37.5-steam-win64" = { rva = 0xDEE070 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xDEC7C0 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xDEC7C0 }
+memory = "code"
+signature = "void (void* list)"
+note = "sorts an array of achievements stably by the bytes of their names (achievement_name) before the achievements window lists them; the plugin sorts Chinese names by pinyin"
+
+[symbol.achievement_platform_read]
+sha256 = "1824238993C97FFC57A5A19BFC8C446CC76115FD60C78F20F94D0C5E1A25EC47"
+size = 4
+build."eu4-1.37.5-steam-win64" = { rva = 0x95D73 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x95DA3 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x95DA3 }
+memory = "code"
+values.offset = { at = 3, size = 1, is = 0x70 }
+note = "achievement_name reads the achievement's platform object"
+
+[symbol.achievement_platform_name_call]
+sha256 = "F801A6F1F65F33A9B750F2F1A009031DB41328122F5449D3B6FB81F92FBB2FC6"
+size = 3
+build."eu4-1.37.5-steam-win64" = { rva = 0x95D83 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x95DB3 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x95DB3 }
+memory = "code"
+values.slot = { at = 2, size = 1, is = 0x30 }
+note = "achievement_name calls the platform object's name getter, which returns a pointer to its string"
+
+[symbol.achievement_platform_description_call]
+sha256 = "FB305858099BBE87DC26D72748B703F496B7707D21C5798B2C822D00307B8A8D"
+size = 3
+build."eu4-1.37.5-steam-win64" = { rva = 0x95F23 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x95F53 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x95F53 }
+memory = "code"
+values.slot = { at = 2, size = 1, is = 0x38 }
+note = "achievement_description calls the platform object's description getter"
+
+[symbol.achievement_local_name_read]
+sha256 = "DB1A9487EA4D3447A11DBD5CFD1728F6E0E1B8DBFCCC3180D428436E5DFD9962"
+size = 4
+build."eu4-1.37.5-steam-win64" = { rva = 0x95E78 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x95EA8 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x95EA8 }
+memory = "code"
+values.offset = { at = 3, size = 1, is = 0x30 }
+note = "achievement_name takes the localised name"
+
+[symbol.achievement_local_description_read]
+sha256 = "B22148C0F5B6C0A25EA65877DCD9522C7703646E025D404D7DAA72F8E9A5FC78"
+size = 4
+build."eu4-1.37.5-steam-win64" = { rva = 0x96018 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x96048 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x96048 }
+memory = "code"
+values.offset = { at = 3, size = 1, is = 0x50 }
+note = "achievement_description takes the localised description"
+
+[symbol.achievement_list_data_read]
+sha256 = "DCBB1C764C41DE7C66BA6937EE3FE184DA3B1A5209D66EB26AC265F7D036C9D5"
+size = 4
+build."eu4-1.37.5-steam-win64" = { rva = 0xDEE131 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xDEC881 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xDEC881 }
+memory = "code"
+values.offset = { at = 3, size = 1, is = 0x8 }
+note = "sort_achievements reads the array's elements"
+
+[symbol.achievement_list_count_read]
+sha256 = "309DF45A17A415EAFC56DCAF5BB077E6DF24DB5BEA76EEC6DD456AD5120513E0"
+size = 4
+build."eu4-1.37.5-steam-win64" = { rva = 0xDEE135 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0xDEC885 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0xDEC885 }
+memory = "code"
+values.offset = { at = 3, size = 1, is = 0x14 }
+note = "sort_achievements reads the array's count, an int"
