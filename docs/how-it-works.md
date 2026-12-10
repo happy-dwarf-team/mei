@@ -45,7 +45,7 @@ that needs the author's agreement.
 | [Translation mods' fonts from system fonts](#how-cjk-fonts-load) | `mod_fonts` (off), with `bundled_fonts` | as Mei's fonts |
 | [Map labels](#how-map-labels-are-drawn) | with `utf8_localization` | 16 blocks; the game's two ASCII case functions replaced whole (2 hooks) |
 | [Map name size](#how-map-labels-are-drawn) | `map_name_size` other than 100 | 2 blocks |
-| [Text input](#how-typed-text-reaches-a-field) | `utf8_input` | 5 blocks, 17 hooks, the IME patch |
+| [Text input](#how-typed-text-reaches-a-field) | `utf8_input` | 5 blocks, 21 hooks, the IME patch |
 | [Dates and combat titles](#how-dates-and-combat-titles-are-reordered) | `cjk_dates`, with `utf8_localization` | 6 redirects, 1 hook |
 | [Family names first](#how-family-names-come-first) | `name_order` | 5 blocks; the module `generated_names`: 2 blocks |
 | [Save names](#how-save-names-keep-their-characters) | `utf8_save_names`, with `utf8_localization` | 7 calls, 1 redirect |
@@ -167,6 +167,11 @@ Line breaks:
 - The original's main and button blocks ask about the break *before* a character above U+00FF,
   while the game breaks *after* it, so a line could start with ，or 」 and end with 「. Mei asks
   about the break after the glyph in all three.
+- The country history lays its text out in a hidden field of several rows, whose rows end at a space
+  or, when the row has none, where `editor_width_fit` (`0x1537210`) says the row is full: a number or
+  a Latin name in Chinese text was cut in two. Mei moves that end back to the last place where the
+  rules allow a break (`row_end`, after EU4 Harmony's `fit_prefix`). The history's colour codes are
+  single bytes, so its text is not valid UTF-8; the game still measures it.
 - Text without a character of three or more bytes keeps the game's breaks and costs nothing.
 
 ## How colour markers are stripped
@@ -376,7 +381,8 @@ conversion allows, so Chinese, Japanese and Korean never reach a text field. As 
 | `paste_editor_clipboard` `0x1539240` | pastes what Windows-1252 has | pastes the clipboard's UTF-8 as one commit, through the field's refused characters |
 | `filter_editor_text` `0xB19590` | takes refused Latin-1 bytes out of the text, also out of UTF-8 sequences | for the field's two calls, takes out whole characters |
 | `editor_fit_block` `0x1536E51` | drops a text's last byte when it does not fit | drops its last grapheme |
-| `editor_width_fit` `0x1537210`, `editor_word_break` `0x1539820`, `construct_editor_space_row` `0x1539620` | fit and wrap a row by bytes | by whole graphemes |
+| `editor_width_fit` `0x1537210`, `editor_word_break` `0x1539820`, `construct_editor_space_row` `0x1539620` | fit and wrap a row by bytes | by whole graphemes, and a full row ends where the [line breaking rules](#how-text-is-drawn-and-wrapped) allow it |
+| `editor_rows` `0x1537480`, `draw_editor_text` `0x1534BB0`, `editor_caret_position` `0x1536060`, `editor_anchor_position` `0x1535EB0` | a field of one row wraps its text at its width and shows the row the caret is on | the text stays one row and the field shows a part of it (below) |
 | `prefix_assign_block_*` (three calls of `std::string` assign) | cut a text at a byte limit | cut at the last whole grapheme. The original hooks the assign itself, which has 17,000 call sites; Mei replaces the three calls |
 | `destroy_editor` `0x1533D90` | destroys a field | forgets its undo history |
 | `focus_editor_ime_rect` `0x1535250`, `blur_editor_ime_rect` `0x15353F0`, `hide_editor` `0x15340A0`, `show_native_ime_candidates` `0x1764940` | focus, and SDL's window messages | the game's dispatch consumes Ctrl+Shift+Z before a field sees it, so Ctrl+Z with or without Shift comes from the window's messages while a field has the keyboard (the original's path, without its IME state). The IME's messages: see below |
@@ -385,6 +391,13 @@ conversion allows, so Chinese, Japanese and Korean never reach a text field. As 
 - Fields with text that is not UTF-8 (a Windows-1252 name) keep the game's handling.
 - The temporary editors of tooltips and the lobby's chat (two more call sites) are left alone, as in
   the original.
+- A field of one row (`src/one_line_fields.cpp`, after EU4 Harmony's `edit_box_view.rs`): the game
+  wraps its text like any other and draws the row the caret is on, so an army named 大明皇家禁卫第一军团
+  showed only the end of its name. With Mei the text does not wrap. Without the keyboard the field
+  shows the beginning and `...`; with it, the part around the caret, which moves by whole characters.
+  Passwords, masked texts, fields of several rows and boxes at least three rows high stay as they
+  were. The game stopped the typing where the row was full; now a name can be longer than its
+  field, up to the field's own limit.
 - There is no word step to add: the game's key handler has none, and word breaks are the soft wraps
   above.
 - As in the original, SDL's IME set-up skips the UI-less TSF manager (`sdl_ime_ui_less`), which
@@ -539,6 +552,8 @@ and `src/achievement_hooks.cpp` are Mei's own:
 - The call site of the Rich Presence text.
 - Mei's own blocks, which the original does not have: `map_upright_block`, `map_curved_scale_block`
   and `map_straight_scale_block`, with their continuations.
+- Mei's own hook of a field's rows, `editor_rows`, and the two vtables that tell a text box's field
+  from other editors.
 - Mei's own hooks of the achievements and the instructions whose bytes give the offsets they read.
 - The game functions Mei calls (`register_imported_text`, `repeat_text`, `append_text`).
 - The copy buffer of the main text routine and the game's operator new (values of their blocks'

@@ -110,7 +110,8 @@ FUNCTION_BYTES = {0x16FD650: 20, 0x1705180: 21, 0x1704AF0: 17, 0x159B470: 18, 0x
                   0x1765850: 17, 0x1764940: 18, 0x15385A0: 20, 0x15361F0: 20, 0x1536060: 20, 0x1535EB0: 20,
                   0x1537210: 20, 0x1534250: 19, 0x15353F0: 17, 0x14DB940: 17, 0x1534100: 17, 0xB19590: 18,
                   0x15354E0: 20, 0x1536B80: 19, 0x1506D30: 20, 0x14C7890: 20, 0xE3D40: 18, 0x1539820: 19, 0x1536F50: 20, 0x95660: 17,
-                  0x95110: 18, 0x19FAD70: 19, 0x1734490: 7, 0x1735E00: 7, 0x153AA90: 20}
+                  0x95110: 18, 0x19FAD70: 19, 0x1734490: 7, 0x1735E00: 7, 0x153AA90: 20,
+                  0x1537480: 17}
 # The hooks this plugin makes so far, with their C signatures.
 SIGNATURES = {
     "find_country_name": "uint64_t (const char* name, uint64_t length, uint64_t start, const char* query, uint64_t query_length)",
@@ -135,6 +136,8 @@ SIGNATURES = {
     "editor_selection": "void (void* widget)",
     "editor_point": "void (void* widget, const void* row, const void* point)",
     "editor_caret_position": "void* (void* widget, void* result)",
+    "editor_anchor_position": "void* (void* widget, void* result)",
+    "draw_editor_text": "void (void* outer)",
     "editor_width_fit": "int (void* widget, const void* text)",
     "editor_word_break": "int (void* widget, const void* text, int fit)",
     "construct_editor_space_row": "void* (void* row, const void* source)",
@@ -172,6 +175,9 @@ INLINE = {
     "clipboard_free": (0x1735E00, 'signature = "void (void* text)"', "SDL_free, which the original's paste calls"),
     "editor_row_offset": (0x153AA90, 'signature = "uint32_t (void* widget, uint32_t row, uint32_t column)"',
                           "the text field's byte offset of a row and column (the original's trim_editor_grapheme)"),
+    "text_box_class": (0x1D91358, 'type = "void*"', "the text box's vtable, by which one_line_fields.cpp knows a text box"),
+    "text_box_field_class": (0x1D915C0, 'type = "void*"',
+                             "the vtable of the text field in a text box (at +0xC8), which no other editor has"),
     "editor_restricted_characters": (0x1D91328, 'type = "char"',
                                      "the seven characters a restricted text field refuses (consume_editor_commit)"),
 }
@@ -190,6 +196,9 @@ OWN_HOOKS = {
     "upper_ascii_text": (0x14BA7F0, "void (char* text, uint64_t size)",
                          "uppers a text in place with the C runtime's toupper up to its first zero or size bytes "
                          "(map_upper_block is its loop body); the plugin replaces it whole and uppers ASCII only"),
+    "editor_rows": (0x1537480, "void (void* widget, void* text, void* rows)",
+                    "splits an editor's text into rows at its width, or only at line feeds when the byte at +0xDA "
+                    "is not 0; the plugin sets that byte for a field of one row"),
     "unit_short_name": (0xD46E10, "void* (const void* unit, void* result, int max_length)",
                         "a unit's name (+0x148) in result, cut to max_length - 3 bytes and '...' when its size "
                         "(+0x158) is above max_length and max_length is 3 or more (an army's and a navy's "
@@ -433,7 +442,7 @@ for name, (rva, kind, note) in INLINE.items():
 for name, (rva, kind, note) in OWN_DATA.items():
     out += [f"[symbol.{name}]", *where(name, rva, 0), 'memory = "write"', kind, f'note = "{note}"', ""]
 for name, (rva, signature, note) in OWN_HOOKS.items():
-    out += [f"[symbol.{name}]", *where(name, rva, 16), 'memory = "code"', f'signature = "{signature}"',
+    out += [f"[symbol.{name}]", *where(name, rva, FUNCTION_BYTES.get(rva, 16)), 'memory = "code"', f'signature = "{signature}"',
             f'note = "{note}"', ""]
 for rva, (name, size, resume, resume_name, note) in OWN_BLOCKS.items():
     out += [f"[symbol.{name}]", *where(name, rva, size), 'memory = "code"', f'resume = "{resume_name}"',

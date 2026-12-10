@@ -185,6 +185,19 @@ int text_drawing_tests() {
     check(wrap_after(nullptr, 1, true) && !wrap_after(nullptr, 1, false), "Latin text wraps at spaces only");
     check(wrap_after(q.get(), 1, true), "a space always ends a line");
 
+    // A row of a field of several rows, such as the country history's.
+    using unicode_patch::row_end;
+    const auto history = utf8(u8"乌兹别克军的34000兵马在Offenberg");  // 18 bytes, 5 digits, 兵马在 to byte 32
+    check(row_end(history, 19) == 18, "a number stays whole");
+    check(row_end(history, 29) == 29, "a row may end after a Chinese character");
+    check(row_end(history, 30) == 29, "and not inside one");
+    check(row_end(history, 36) == 32, "a name stays whole");
+    check(row_end(history, history.size()) == history.size(), "a row with nothing left over");
+    const auto colored = utf8(u8"的") + "\xA7Y" + utf8(u8"战争") + "\xA7!Tambov";  // 3, 2, 6, 2 and 6 bytes
+    check(row_end(colored, 15) == 13 || row_end(colored, 15) == 11, "single-byte colour codes");
+    check(row_end("Offenberg Regiment", 5) == 5, "Latin text keeps the game's rows");
+    check(row_end(utf8(u8"Offenberg的"), 4) == 4, "a name wider than the row");
+
     // The state between a routine's blocks is the thread's own, as the original's: text
     // laid out on another thread does not change what this one's next block reads.
     text_state() = TextState{};

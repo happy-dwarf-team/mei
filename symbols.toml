@@ -1249,6 +1249,7 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x1535EB0 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x152CDB0 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x152CDB0 }
 memory = "code"
+signature = "void* (void* widget, void* result)"
 note = "function hook of the original (editor_anchor_position)"
 
 [symbol.editor_width_fit]
@@ -1308,6 +1309,7 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x1534BB0 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x152BAB0 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x152BAB0 }
 memory = "code"
+signature = "void (void* outer)"
 note = "function hook of the original (draw_editor_text)"
 
 [symbol.draw_editor_lines]
@@ -1513,6 +1515,22 @@ memory = "code"
 signature = "uint32_t (void* widget, uint32_t row, uint32_t column)"
 note = "the text field's byte offset of a row and column (the original's trim_editor_grapheme)"
 
+[symbol.text_box_class]
+build."eu4-1.37.5-steam-win64" = { rva = 0x1D91358 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1D79730 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1D79730 }
+memory = "read"
+type = "void*"
+note = "the text box's vtable, by which one_line_fields.cpp knows a text box"
+
+[symbol.text_box_field_class]
+build."eu4-1.37.5-steam-win64" = { rva = 0x1D915C0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1D79998 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1D79998 }
+memory = "read"
+type = "void*"
+note = "the vtable of the text field in a text box (at +0xC8), which no other editor has"
+
 [symbol.editor_restricted_characters]
 build."eu4-1.37.5-steam-win64" = { rva = 0x1D91328 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x1D796F0 }
@@ -1548,6 +1566,16 @@ build."eu4-1.37.5.0-gog-win64" = { rva = 0x14B4650 }
 memory = "code"
 signature = "void (char* text, uint64_t size)"
 note = "uppers a text in place with the C runtime's toupper up to its first zero or size bytes (map_upper_block is its loop body); the plugin replaces it whole and uppers ASCII only"
+
+[symbol.editor_rows]
+sha256 = "E2B37F1FC46B671482F6BF89379704813B114FC95CD49981D22EE960767F9A48"
+size = 17
+build."eu4-1.37.5-steam-win64" = { rva = 0x1537480 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x152E380 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x152E380 }
+memory = "code"
+signature = "void (void* widget, void* text, void* rows)"
+note = "splits an editor's text into rows at its width, or only at line feeds when the byte at +0xDA is not 0; the plugin sets that byte for a field of one row"
 
 [symbol.unit_short_name]
 sha256 = "2FEFE4350FA6D1B2C20BC188E3E913B99C88A721AF458CBC721C562BA334111D"

@@ -39,6 +39,7 @@ dates) and Mei's `tests/port_tests.cpp`, `tests/localisation_tests.cpp`,
 | 9 Dec | Steam 1.37.5 | [mei#124](https://github.com/happy-dwarf-team/mei/pull/124) and Mei 0.9.1; Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, Mei's fonts, an edited Russia 1719 save | [short names](#short-names) | idea labels and army names cut on whole characters; a mixed-encoding province name found by pinyin |
 | 9 Dec | Steam 1.37.5 | [mei#119](https://github.com/happy-dwarf-team/mei/pull/119); Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, Mei's fonts, new 1444 games | [family names](#family-names) | rulers, heirs, advisors, envoys, generals and mercenary leaders show the family name first |
 | 10 Dec | Steam 1.37.5 | [mei#111](https://github.com/happy-dwarf-team/mei/pull/111) and Mei 0.9.1; Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, Mei's fonts, the Russia 1719 save | [input methods](#input-methods) | Microsoft Pinyin and Microsoft's Japanese and Korean input methods compose at the caret and keep their keys |
+| 10 Dec | Steam 1.37.5 | [mei#134](https://github.com/happy-dwarf-team/mei/pull/134) and Mei 0.9.1; Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, an edited Russia 1719 save | [long names and the country history](#long-names-and-the-country-history) | an army's long name shows its beginning and scrolls with the caret; the history keeps a number whole |
 
 Never tested: an input method with Anvil's overlay open, a multiplayer session, a Japanese
 translation mod (none for 1.37 on the Workshop), a text field of several rows, selecting with a
@@ -405,6 +406,30 @@ an army's name; Microsoft's Japanese and Korean input methods in the save dialog
 | Space and Q on the map, Pinyin on | | pause and change the map mode; no window shows |
 | Japanese: `nihon`, Space, Enter | | 日本 |
 | Korean: `dkssud`, Space | | 안녕 and the space |
+
+## Long names and the country history
+
+10 December, the Chinese mods and the Russia 1719 save with the armies renamed, driven by Tongs. The game ran
+hidden. The name field of the army 大明皇家禁卫第一军团3, whose name is wider than the field:
+
+| Step | Mei 0.9.1 | With [mei#134](https://github.com/happy-dwarf-team/mei/pull/134) |
+| --- | --- | --- |
+| The army's panel opens | 军团3 | 大明皇家禁卫第一... |
+| A click in the field | 大明皇家禁卫第一 | 大明皇家禁卫第一军 |
+| End | 军团3, the caret before 军 | 皇家禁卫第一军团3, the caret after 3 |
+| Home | 军团3, the caret before 军 | 大明皇家禁卫第一军, the caret before 大 |
+| End, Left | 军团3, the caret before 3 | 皇家禁卫第一军团3, the caret before 3 |
+| N typed there | the name becomes 大明皇家禁卫第3 | the name becomes 大明皇家禁卫第一军团N3 |
+| Backspace | 大明皇家禁卫3 | 大明皇家禁卫第一军团3 |
+| A click at the field's left end while it shows 皇家禁卫第一军团3, then A | | 大明A皇家禁卫第一军团3 |
+| Ctrl+A and `Guard`, Ctrl+Z | Guard, Guar | Guard, Guar |
+| `Regiment` typed six times, Enter | the name stops at GuarRegimentRe | the whole name is kept; the field shows GuarRegimentRe... |
+
+In the country history, a row of the Uzbek battle's text ended inside a number (…乌兹别克军的3 and 4000兵马);
+with mei#134 the number starts the next row (34000兵马). The other rows on the three pages compared end in the same places.
+
+Not tested: a field of one row other than an army's name, a Latin name cut in two in the history (none showed
+in this save), GOG.
 
 ## Text field
 
