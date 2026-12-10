@@ -117,8 +117,9 @@ scripts as escapes, and old saves hold them too. As in the original (`src/script
 
 - A byte scan runs before the original's import: the game reads millions of tokens and few have an
   escape.
-- A token that cannot be decoded ends the file or save for the game, as in the original, and the
-  log names it (none in the tests).
+- A damaged escape (cut short, or one that makes no character) stays as it is, the rest of
+  the token is decoded and the log names it ([the test](testing.md#damaged-and-mixed-names)). The
+  original empties the token and tells the game that the text ended.
 - At the main menu and at each session Mei logs how many tokens it decoded.
 - Only the text of names changes: two seeded games with and without `utf8_scripts` differ in names
   alone, with the same count of random numbers ([the test](testing.md#script-and-save-lexer)).
@@ -388,7 +389,9 @@ conversion allows, so Chinese, Japanese and Korean never reach a text field. As 
 | `focus_editor_ime_rect` `0x1535250`, `blur_editor_ime_rect` `0x15353F0`, `hide_editor` `0x15340A0`, `show_native_ime_candidates` `0x1764940` | focus, and SDL's window messages | the game's dispatch consumes Ctrl+Shift+Z before a field sees it, so Ctrl+Z with or without Shift comes from the window's messages while a field has the keyboard (the original's path, without its IME state). The IME's messages: see below |
 | `paint_editor_ime_rect` `0x1534250` | moves a field's caret | while the field has the keyboard, places the IME's windows at the caret (`ime_window.cpp`) |
 
-- Fields with text that is not UTF-8 (a Windows-1252 name) keep the game's handling.
+- A field whose text is not all UTF-8 (a name from a save, in Windows-1252 or in both encodings)
+  becomes UTF-8 once the player uses the field, with the caret and the selection at the same
+  characters. The name reads the same, and one whose field nobody uses keeps its bytes.
 - The temporary editors of tooltips and the lobby's chat (two more call sites) are left alone, as in
   the original.
 - A field of one row (`src/one_line_fields.cpp`, after EU4 Harmony's `edit_box_view.rs`): the game
@@ -502,7 +505,7 @@ and different countries could get the same file name. As in the original:
 | Symbol | The game | Mei |
 | --- | --- | --- |
 | 7 × `save_transliterate_call_*` | transliterate the name in the in-game save and load menus, the ironman dialog and the front end's selection and confirmation | NOPs; the name is UTF-8 already. The three calls of v0.1.16 keep a chosen Chinese save's name when it is overwritten |
-| `save_path_transliterate_call_5ca246` | the builder of a save's full path transliterates it | redirected: a path that starts with `save games/` and is valid UTF-8 stays; any other goes to the game's function (the original picks this call by its return address `0x5CA24B`) |
+| `save_path_transliterate_call_5ca246` | the builder of a save's full path transliterates it | redirected: a path that starts with `save games/` and is valid UTF-8 stays, one that mixes UTF-8 with Windows-1252 letters becomes UTF-8, and any other goes to the game's function (the original picks this call by its return address `0x5CA24B`) |
 
 The game's other callers of the function keep it: the save folder, settings, the multiplayer view,
 the nation designer, the idler's name and the set-up's control sequences. So does the file system's

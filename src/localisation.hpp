@@ -75,10 +75,15 @@ const char* language_name(CjkLanguage language) noexcept;
 // of tokens and almost none has one, so this comes before the original's import.
 bool token_has_legacy_escape(const char* text, std::size_t capacity) noexcept;
 
+// A token's text with each EU4DLL escape it can read decoded to UTF-8, and any other byte as it
+// is: an escape cut short or one that makes no character stays. For a token the original's import
+// rejects as a whole.
+std::string decode_readable_escapes(std::string_view text);
+
 struct LexerCounts {
     std::uint64_t script;    // script tokens decoded from EU4DLL escapes
     std::uint64_t binary;    // binary save tokens decoded from them
-    std::uint64_t rejected;  // tokens rejected (invalid UTF-8 or a bad escape)
+    std::uint64_t damaged;   // tokens with a damaged escape, left as it is
 };
 LexerCounts lexer_counts() noexcept;
 std::string lexer_summary();

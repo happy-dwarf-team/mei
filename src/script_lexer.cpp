@@ -1,5 +1,9 @@
 #include "script_lexer.hpp"
 
+#include <algorithm>
+#include <cstring>
+#include <string>
+
 #include "symbols.gen.hpp"
 
 #include "localisation.hpp"
@@ -30,18 +34,35 @@ void* construct_stream(void* lexer, void* input, bool own_input) noexcept {
     return skip_signature(g_stream.next(lexer, input, own_input));
 }
 
-// As in the original, a token it rejects ends the file or save for the game.
+// The original rejects a token with a damaged escape: it empties the token and tells the game that
+// the text ended, so an army of a save lost its name. Here the token keeps what cannot be read.
+template <bool (*Convert)(NativeScriptLexer*) noexcept> void convert_token(NativeScriptLexer* lexer) noexcept {
+    char source[sizeof lexer->text];
+    std::memcpy(source, lexer->text, sizeof source);
+    if (Convert(lexer)) return;
+    std::memcpy(lexer->text, source, sizeof source);
+    const auto* end = std::find(source, source + sizeof source, '\0');
+    try {
+        const auto text = decode_readable_escapes({source, static_cast<std::size_t>(end - source)});
+        if (text.size() < sizeof lexer->text) std::memcpy(lexer->text, text.c_str(), text.size() + 1);
+    } catch (...) {
+        // The token stays as the game read it.
+    }
+}
+
 int read_script_token(void* raw) noexcept {
     const int result = g_script_token.next(raw);
     auto* lexer = static_cast<NativeScriptLexer*>(raw);
-    if (!result || !token_has_legacy_escape(lexer->text, sizeof lexer->text)) return result;
-    return eu4unicode::convert_legacy_script_token(lexer) ? result : 0;
+    if (result && token_has_legacy_escape(lexer->text, sizeof lexer->text))
+        convert_token<eu4unicode::convert_legacy_script_token>(lexer);
+    return result;
 }
 int read_binary_token(void* raw) noexcept {
     const int result = g_binary_token.next(raw);
     auto* lexer = static_cast<NativeScriptLexer*>(raw);
-    if (!result || !token_has_legacy_escape(lexer->text, sizeof lexer->text)) return result;
-    return eu4unicode::convert_legacy_binary_token(lexer) ? result : 0;
+    if (result && token_has_legacy_escape(lexer->text, sizeof lexer->text))
+        convert_token<eu4unicode::convert_legacy_binary_token>(lexer);
+    return result;
 }
 
 }  // namespace

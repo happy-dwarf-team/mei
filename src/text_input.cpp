@@ -8,8 +8,9 @@
 // A field whose text is UTF-8 then works by grapheme, as in the original without
 // its shaped paragraphs and IME state: Backspace, Delete, the arrows, the mouse,
 // selections, undo and redo, paste, the width fit, soft wraps and the caret after a
-// commit. A field whose text is not UTF-8 (a save's name in Windows-1252) makes
-// native_edit_view throw and keeps the game's own handling.
+// commit. A field whose text is not all UTF-8 (a name from a save in Windows-1252, or in both)
+// becomes UTF-8 once the player uses the field (make_utf8); a name whose field nobody uses keeps
+// its bytes.
 //
 // The input method: while a field has the keyboard, Windows draws the composition and
 // candidate windows at the field's caret, and keys the input method takes stay with it
@@ -215,6 +216,25 @@ struct Transaction {
     }
 };
 
+// The game's text can mix UTF-8 with single Windows-1252 bytes (game_text.hpp), while the
+// original's editing takes UTF-8 alone: the field's text in UTF-8, with the caret and the
+// selection at the same characters. The text reads the same, so its owner is not told.
+void make_utf8(void* widget) noexcept {
+    const auto* base = static_cast<const std::byte*>(widget);
+    const auto text = view(*reinterpret_cast<const EngineString*>(base + 0x30));
+    if (text.size() > 32000 || eu4unicode::valid_utf8(text)) return;
+    try {
+        const auto offset = [&](std::size_t row, std::size_t column) {
+            return utf8_game_offset(text, g_row_offset(widget, field_word(widget, row), field_word(widget, column)));
+        };
+        const auto caret = offset(kCaretRow, kCaretColumn);
+        const auto anchor = base[0x90] != std::byte{0} ? offset(kAnchorRow, kAnchorColumn) : caret;
+        eu4unicode::native_edit_restore(widget, {utf8_game_text(text), {anchor, caret}}, false);
+    } catch (...) {
+        // The field keeps the game's own handling.
+    }
+}
+
 constexpr std::size_t kFieldOfBox = 0xC8;  // the text field in its box
 
 // The input method's context of the game's window, released at the end of a scope.
@@ -339,6 +359,7 @@ void selection(void* widget) noexcept {
 void insert(void* widget, const void* text) noexcept {
     const auto caller = caller_rva(_ReturnAddress());
     if (caller == kTooltipInsertCaller || caller == kLobbyChatInsertCaller) return g_insert.next(widget, text);
+    if (caller == kCommitInsertCaller) make_utf8(widget);
     Transaction transaction(widget);
     if (caller == kCommitInsertCaller && g_active.widget == widget && g_active.text) text = g_active.text;
     if (static_cast<std::byte*>(widget)[0x90] != std::byte{0}) selection(widget);
@@ -437,6 +458,19 @@ struct Point {
     int x, y;
 };
 
+// A click in a field that is not all UTF-8: the game's handling, at a whole grapheme of the row.
+void point_in_game_text(void* widget, const void* row, const Point& where) noexcept {
+    g_point.next(widget, row, &where);
+    auto value = view(*static_cast<const EngineString*>(row));
+    while (!value.empty() && (value.back() == '\n' || value.back() == '\r')) value.remove_suffix(1);
+    if (value.size() > 32000) return;
+    try {
+        const auto hit = eu4unicode::nearest_text_boundary(game_graphemes(value), where.x, measure_of(widget, value));
+        field_word(widget, kCaretColumn) = static_cast<std::uint16_t>(hit);
+    } catch (...) {
+    }
+}
+
 // editor_point: a click lands on the nearest grapheme boundary.
 void point(void* widget, const void* row, const void* raw) noexcept {
     const auto* where = static_cast<const Point*>(raw);
@@ -461,7 +495,7 @@ void point(void* widget, const void* row, const void* raw) noexcept {
         field_word(widget, kCaretColumn) = static_cast<std::uint16_t>(hit);
         field_word(widget, kCaretRow) = static_cast<std::uint16_t>(index);
     } catch (...) {
-        g_point.next(widget, row, raw);
+        point_in_game_text(widget, row, *where);
     }
 }
 
@@ -554,6 +588,7 @@ void paste(void* widget) noexcept {
             eu4unicode::filter_editor_characters(view(text), view(*reinterpret_cast<const EngineString*>(base + 0xB8)));
         if (filtered.empty()) return;
         g_assign(&text, filtered.data(), filtered.size());
+        make_utf8(widget);
         insert(widget, &text);
     } catch (...) {
     }
@@ -598,9 +633,13 @@ void vertical(void* widget, bool down, bool extend) {
 
 constexpr std::uint32_t kKeyRight = 0x4000004F, kKeyLeft = 0x40000050, kKeyDown = 0x40000051, kKeyUp = 0x40000052;
 constexpr std::uint32_t kKeyHome = 0x4000004A, kKeyEnd = 0x4000004D;
+constexpr std::uint32_t kKeyPadEnter = 0x40000058;
 constexpr std::uint32_t kCtrl = 1, kShift = 4;
 
-// The original's editor_key without its IME state. A field whose text is not UTF-8
+// The keys that leave a field do not turn its text into UTF-8.
+bool leaves_field(std::uint32_t key) noexcept { return key == '\r' || key == '\t' || key == 27 || key == kKeyPadEnter; }
+
+// The original's editor_key without its IME state. A field whose text make_utf8 leaves
 // throws in native_edit_state and keeps the game's own handling.
 bool key(void* widget, const void* raw) noexcept {
     const auto* event = static_cast<const KeyEvent*>(raw);
@@ -612,6 +651,7 @@ bool key(void* widget, const void* raw) noexcept {
         reinterpret_cast<void (*)(void*)>((*static_cast<void***>(widget))[(event->key == kKeyHome ? 0x1E0 : 0x1F0) / 8])(widget);
         return true;
     }
+    if (!leaves_field(event->key)) make_utf8(widget);
     try {
         if ((event->key == 'a' || event->key == 'A') && event->modifiers == kCtrl) {
             eu4unicode::native_edit_select_all(widget);
@@ -753,6 +793,7 @@ void caret(void* outer) noexcept {
 
 // editor_arrow: the caret moves one grapheme, across rows too.
 template <bool Right> void arrow(void* widget) noexcept {
+    make_utf8(widget);
     try {
         const auto view = eu4unicode::native_edit_view(widget);
         const auto offset = view.rows.offset({field_word(widget, kCaretRow), field_word(widget, kCaretColumn)});

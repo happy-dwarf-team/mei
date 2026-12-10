@@ -40,6 +40,7 @@ dates) and Mei's `tests/port_tests.cpp`, `tests/localisation_tests.cpp`,
 | 9 Dec | Steam 1.37.5 | [mei#119](https://github.com/happy-dwarf-team/mei/pull/119); Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, Mei's fonts, new 1444 games | [family names](#family-names) | rulers, heirs, advisors, envoys, generals and mercenary leaders show the family name first |
 | 10 Dec | Steam 1.37.5 | [mei#111](https://github.com/happy-dwarf-team/mei/pull/111) and Mei 0.9.1; Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, Mei's fonts, the Russia 1719 save | [input methods](#input-methods) | Microsoft Pinyin and Microsoft's Japanese and Korean input methods compose at the caret and keep their keys |
 | 10 Dec | Steam 1.37.5 | [mei#134](https://github.com/happy-dwarf-team/mei/pull/134) and Mei 0.9.1; Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, an edited Russia 1719 save | [long names and the country history](#long-names-and-the-country-history) | an army's long name shows its beginning and scrolls with the caret; the history keeps a number whole |
+| 10 Dec | Steam 1.37.5 | [mei#132](https://github.com/happy-dwarf-team/mei/pull/132) and the `main` before it; Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, Mei's fonts, an edited Russia 1719 save | [damaged and mixed names](#damaged-and-mixed-names) | a mixed-encoding name is edited by character; a damaged army name keeps its readable part |
 
 Never tested: an input method with Anvil's overlay open, a multiplayer session, a Japanese
 translation mod (none for 1.37 on the Workshop), a text field of several rows, selecting with a
@@ -460,6 +461,25 @@ run. Both builds gave:
   easily), selecting with a mouse drag (window messages for it did not reach the game; the hooks for
   clicks and selections ran by other paths), and refused characters by hand (the original's tests
   cover them).
+
+## Damaged and mixed names
+
+Steam 1.37.5, Anvil 1.28.0, Tongs 0.38.0, both Chinese mods, hidden check runs, 10 Dec. The save is the
+Russia 1719 save with Moskva named 匈雅提·亚诺什 (the `·` as the Windows-1252 byte `0xB7`) and one army
+named by a whole EU4DLL escape (中), the word Guard and an escape cut short.
+
+| Step | Before | [mei#132](https://github.com/happy-dwarf-team/mei/pull/132) |
+| --- | --- | --- |
+| Backspace at the end of the province's name | the last byte goes | 匈雅提·亚诺 |
+| Left twice, Backspace | a byte inside 诺 goes | 匈雅提亚诺 |
+| x, Ctrl+Z twice | x stays | 匈雅提亚诺, then 匈雅提·亚诺 |
+| Another province opened | the broken bytes become the name | 匈雅提·亚诺 becomes the name |
+| The save with the damaged army name loaded | loads; the army has no name | loads; 中 Guard and the damaged byte |
+
+- Nothing else of the damaged army was lost before: its 50 regiments, leader and place, and Russia's
+  61 units, were the same.
+- Not checked in the game: a save's file name in both encodings, and a damaged escape in anything but
+  an army's name.
 
 ## Cost of the lexer and the text field
 

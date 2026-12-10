@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "unicode_search.hpp"
+#include "unicode_services.hpp"
 #include "unicode_text.hpp"
 
 namespace unicode_patch {
@@ -85,6 +86,53 @@ std::string utf8_game_text(std::string_view text) {
         text.remove_prefix(c.size);
     }
     return result;
+}
+
+namespace {
+// The bytes game_char's character takes in UTF-8.
+std::size_t utf8_size(const GameChar& c) noexcept {
+    if (c.size != 1) return c.size;
+    return c.scalar < 0x80 ? 1 : c.scalar < 0x800 ? 2 : 3;
+}
+}  // namespace
+
+std::size_t utf8_game_offset(std::string_view text, std::size_t offset) noexcept {
+    std::size_t result = 0;
+    while (!text.empty()) {
+        const auto c = game_char(text);
+        if (offset < c.size) break;
+        offset -= c.size;
+        result += utf8_size(c);
+        text.remove_prefix(c.size);
+    }
+    return result;
+}
+
+std::vector<std::size_t> game_graphemes(std::string_view text) {
+    if (eu4unicode::valid_utf8(text)) return eu4unicode::grapheme_boundaries(text);
+    auto result = eu4unicode::grapheme_boundaries(utf8_game_text(text));
+    // Each boundary is a character's start; its offset in the game's own bytes.
+    std::size_t source = 0, converted = 0;
+    for (auto& boundary : result) {
+        while (converted < boundary) {
+            const auto c = game_char(text.substr(source));
+            source += c.size;
+            converted += utf8_size(c);
+        }
+        boundary = source;
+    }
+    return result;
+}
+
+std::optional<std::string> utf8_save_path(std::string_view path) {
+    if (!path.starts_with("save games/")) return std::nullopt;
+    if (eu4unicode::valid_utf8(path)) return std::string(path);
+    for (auto rest = path; !rest.empty();) {
+        const auto c = game_char(rest);
+        if (c.size > 1) return utf8_game_text(path);
+        rest.remove_prefix(c.size);
+    }
+    return std::nullopt;
 }
 
 std::uint64_t find_game_name(std::uintptr_t caller, const char* name, std::uint64_t length, std::uint64_t start,
