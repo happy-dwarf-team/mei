@@ -68,7 +68,7 @@ Details on the [plugin's page](https://anvil.happydwarf.dev/plugins/mei/#limitat
 - Saves made with Mei show garbled names in a game without Mei or with EU4DLL.
 - A multiplayer group switches to Mei together; multiplayer was not tested.
 - A character that no font has shows as `?`.
-- The IME's composition display is not ported, and no real IME was tested.
+- An IME shows its own windows at the caret; the text you compose is not drawn inside the field.
 
 ## Help
 

@@ -39,7 +39,7 @@ Still stuck? Leave a comment below (see "Something's wrong. Where do I ask?" in 
 
 ![](https://anvil.happydwarf.dev/workshop/mei-extra1.png)
 
-- **IME:** no real IME was used. The tests sent finished text to the window, so the candidate window and the text you are still composing were not checked.
+- **IME:** tested with Microsoft Pinyin and Microsoft's Japanese and Korean IMEs. Not tested with the Anvil menu open at the same time.
 
 [![](https://anvil.happydwarf.dev/workshop/mei-docs.png)](https://anvil.happydwarf.dev/plugins/mei/) [![](https://anvil.happydwarf.dev/workshop/mei-github.png)](https://github.com/happy-dwarf-team/mei)
 

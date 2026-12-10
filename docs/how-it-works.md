@@ -558,8 +558,7 @@ In the original's order, from the lab's analysis:
    [run-time-glyphs.md](run-time-glyphs.md) is the design and its stages; it takes the original's way
    of keeping a mod's fonts, but not its D3D9 hooks and supplemental pages.
 2. **The IME**: the composition drawn inside the field, as the original does (Mei shows the IME's
-   own windows at the caret), and how it works with Anvil's overlay, which also takes text input;
-   then a test with a real IME (Microsoft Pinyin, Microsoft IME for Japanese and Korean).
+   own windows at the caret), and how it works with Anvil's overlay, which also takes text input.
    After this the typed query is always UTF-8, and the Windows-1252 conversion of
    `src/game_text.cpp` can go. The original's selection boxes, which only shaped paragraphs and
    fields of several rows need, come with it.
