@@ -31,6 +31,7 @@ int settings_notes_tests(); // settings_notes_tests.cpp: its failures
 int glyph_sets_tests();     // glyph_sets_tests.cpp: its failures
 int glyph_cells_tests();    // glyph_cells_tests.cpp: its failures
 int short_names_tests();    // short_names_tests.cpp: its failures
+int one_line_text_tests();  // one_line_text_tests.cpp: its failures
 int achievements_tests();  // achievements_tests.cpp: its failures
 int name_order_tests();    // name_order_tests.cpp: its failures
 int text_pixels_tests();    // text_pixels_tests.cpp: its failures
@@ -194,6 +195,7 @@ int main() {
     g_failures += glyph_sets_tests();
     g_failures += glyph_cells_tests();
     g_failures += short_names_tests();
+    g_failures += one_line_text_tests();
     g_failures += achievements_tests();
     g_failures += text_pixels_tests();
     g_failures += map_field_tests();

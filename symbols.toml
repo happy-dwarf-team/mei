@@ -1249,6 +1249,7 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x1535EB0 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x152CDB0 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x152CDB0 }
 memory = "code"
+signature = "void* (void* widget, void* result)"
 note = "function hook of the original (editor_anchor_position)"
 
 [symbol.editor_width_fit]
@@ -1308,6 +1309,7 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x1534BB0 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x152BAB0 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x152BAB0 }
 memory = "code"
+signature = "void (void* outer)"
 note = "function hook of the original (draw_editor_text)"
 
 [symbol.draw_editor_lines]
@@ -1513,6 +1515,22 @@ memory = "code"
 signature = "uint32_t (void* widget, uint32_t row, uint32_t column)"
 note = "the text field's byte offset of a row and column (the original's trim_editor_grapheme)"
 
+[symbol.text_box_class]
+build."eu4-1.37.5-steam-win64" = { rva = 0x1D91358 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1D79730 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1D79730 }
+memory = "read"
+type = "void*"
+note = "the text box's vtable, by which one_line_fields.cpp knows a text box"
+
+[symbol.text_box_field_class]
+build."eu4-1.37.5-steam-win64" = { rva = 0x1D915C0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1D79998 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1D79998 }
+memory = "read"
+type = "void*"
+note = "the vtable of the text field in a text box (at +0xC8), which no other editor has"
+
 [symbol.editor_restricted_characters]
 build."eu4-1.37.5-steam-win64" = { rva = 0x1D91328 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x1D796F0 }
@@ -1548,6 +1566,16 @@ build."eu4-1.37.5.0-gog-win64" = { rva = 0x14B4650 }
 memory = "code"
 signature = "void (char* text, uint64_t size)"
 note = "uppers a text in place with the C runtime's toupper up to its first zero or size bytes (map_upper_block is its loop body); the plugin replaces it whole and uppers ASCII only"
+
+[symbol.editor_rows]
+sha256 = "E2B37F1FC46B671482F6BF89379704813B114FC95CD49981D22EE960767F9A48"
+size = 17
+build."eu4-1.37.5-steam-win64" = { rva = 0x1537480 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x152E380 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x152E380 }
+memory = "code"
+signature = "void (void* widget, void* text, void* rows)"
+note = "splits an editor's text into rows at its width, or only at line feeds when the byte at +0xDA is not 0; the plugin sets that byte for a field of one row"
 
 [symbol.unit_short_name]
 sha256 = "2FEFE4350FA6D1B2C20BC188E3E913B99C88A721AF458CBC721C562BA334111D"
@@ -1658,6 +1686,26 @@ build."eu4-1.37.5.0-gog-win64" = { rva = 0x158E41D }
 memory = "code"
 resume = "texture_make_return"
 note = "button text (font rdi) makes its texture, r10d by r8d: mov r9d, 0xb; mov edx, r10d; mov rcx, r12; the plugin makes a dense font's texture in pixels"
+
+[symbol.list_wrap_block]
+sha256 = "0121FA374EEE3BD844584C25BD7521399A79DAE0828246A2E343F4D407FCAD38"
+size = 22
+build."eu4-1.37.5-steam-win64" = { rva = 0x159F85B }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x159637B }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x159637B }
+memory = "code"
+resume = "list_wrap_return"
+note = "the last place to break the line (r14d and r15d; the width since it in xmm8) is the space at esi, the byte [rax+rdx]; the plugin adds the places before a character"
+
+[symbol.list_wrap_start_block]
+sha256 = "62C1C68CB7A11587BACC2E80AFF088C143A1EA0196F4ADB0665EC4BEF43D34E5"
+size = 11
+build."eu4-1.37.5-steam-win64" = { rva = 0x159FBA1 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x15966C1 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x15966C1 }
+memory = "code"
+resume = "list_wrap_start_return"
+note = "the line after one broken at r15d starts past the space there: lea r12d, [r15+1]; mov [rbp+0x128], r12d; the plugin starts it at a character there"
 
 [symbol.button_left_float]
 sha256 = "E520C2CFF4611F758B0101B721E80E00491555F711B7F5B3A5F3A87399D76E44"
@@ -2920,6 +2968,15 @@ build."eu4-1.37.5.0-gog-win64" = { rva = 0x1596369 }
 memory = "code"
 note = "where a replaced block continues"
 
+[symbol.list_wrap_return]
+sha256 = "F6D21FDED0767CDA9179FC8DD9FF12F1CAECE8129978B38804807F788CE0779A"
+size = 4
+build."eu4-1.37.5-steam-win64" = { rva = 0x159F871 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1596391 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1596391 }
+memory = "code"
+note = "where a replaced block continues"
+
 [symbol.list_measure_return]
 sha256 = "170B99D3BEA04BC081E3C8D9EE2A669A9A533478201BEEF29A9186D79896DF84"
 size = 4
@@ -2935,6 +2992,15 @@ size = 4
 build."eu4-1.37.5-steam-win64" = { rva = 0x159F9B7 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x15964D7 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x15964D7 }
+memory = "code"
+note = "where a replaced block continues"
+
+[symbol.list_wrap_start_return]
+sha256 = "6757F78CA970004A8B25D66473726ADE92AFC3F7F6D730CDA9232432371C7F49"
+size = 4
+build."eu4-1.37.5-steam-win64" = { rva = 0x159FBAC }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x15966CC }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x15966CC }
 memory = "code"
 note = "where a replaced block continues"
 

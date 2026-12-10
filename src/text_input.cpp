@@ -32,6 +32,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 #include "symbols.gen.hpp"
 
@@ -41,6 +42,8 @@
 #include "ime_window.hpp"
 #include "native_editor_text.hpp"
 #include "native_text_event.hpp"
+#include "one_line_fields.hpp"
+#include "text_drawing.hpp"
 #include "unicode_editor.hpp"
 #include "unicode_services.hpp"
 #include "unicode_text.hpp"
@@ -273,10 +276,19 @@ void lose_keyboard(void* outer) noexcept {
     g_place.reset();
 }
 
+// The box inside the game's focus or blur, which call the game's listeners; null once one
+// of them has destroyed it.
+void* g_changing = nullptr;
+
 void focus(void* outer) noexcept {
     ++g_focusing;
+    g_changing = outer;
     g_focus.next(outer);
+    // The caret's place follows what the field now shows (one_line_fields.hpp).
+    const bool alive = std::exchange(g_changing, nullptr) == outer;
+    if (alive && unicode_patch::show_one_line(outer)) g_caret.next(outer);
     --g_focusing;
+    if (!alive) return;
     if (static_cast<const std::byte*>(outer)[0x260] == std::byte{1}) {
         if (g_focused != outer) g_place.reset();
         g_focused = outer;
@@ -284,7 +296,9 @@ void focus(void* outer) noexcept {
 }
 void blur(void* outer) noexcept {
     lose_keyboard(outer);
+    g_changing = outer;
     g_blur.next(outer);
+    if (std::exchange(g_changing, nullptr) == outer) unicode_patch::show_one_line(outer);
 }
 void hide(void* outer) noexcept {
     lose_keyboard(outer);
@@ -293,6 +307,8 @@ void hide(void* outer) noexcept {
 
 void destroy(void* outer) noexcept {
     lose_keyboard(outer);
+    if (g_changing == outer) g_changing = nullptr;
+    unicode_patch::forget_one_line(outer);
     const auto found = g_histories.find(static_cast<std::byte*>(outer) + kFieldOfBox);
     if (found != g_histories.end()) {
         found->second->alive = false;
@@ -425,6 +441,11 @@ struct Point {
 void point(void* widget, const void* row, const void* raw) noexcept {
     const auto* where = static_cast<const Point*>(raw);
     if (where->x < 0 || where->y < 0) return g_point.next(widget, row, raw);
+    if (const auto hit = unicode_patch::one_line_click(widget, where->x)) {
+        field_word(widget, kCaretColumn) = static_cast<std::uint16_t>(*hit);
+        field_word(widget, kCaretRow) = 0;
+        return;
+    }
     try {
         const auto view = eu4unicode::native_edit_view(widget);
         auto* base = static_cast<std::byte*>(widget);
@@ -458,7 +479,15 @@ int width_fit(void* widget, const void* raw) noexcept {
         auto* font = *reinterpret_cast<void* const*>(base + 0x98);
         const auto margin = reinterpret_cast<int (*)(void*, unsigned char)>((*static_cast<void***>(font))[0xA8 / 8])(font, 1);
         const auto width = static_cast<int>(*reinterpret_cast<const std::uint16_t*>(base + 0x68)) - margin;
-        const auto fitting = eu4unicode::fitting_grapheme_prefix(line, width, measure_of(widget, line));
+        auto fitting = eu4unicode::fitting_grapheme_prefix(line, width, measure_of(widget, line));
+        // With text left over, the row ends where Unicode's rules allow a break, as every other
+        // text's lines do: a Latin name in Chinese text stays whole (EU4 Harmony's line_fit).
+        if (fitting && fitting < line.size()) {
+            const auto breaks = unicode_patch::line_breaks(line);
+            auto end = fitting;
+            while (end && !unicode_patch::line_before(breaks.get(), end)) --end;
+            if (end) fitting = end;
+        }
         // An oversized first grapheme is taken whole, so the game's row builder
         // goes on without splitting it.
         return static_cast<int>(fitting ? fitting : eu4unicode::grapheme_boundaries(line)[1]);
@@ -779,7 +808,7 @@ std::size_t load_text_input(anvil::Host& host, std::vector<anvil::Change>& chang
     // candidates itself (it does not); the original jumps past it, so the IME's own
     // candidate window shows: jmp rel32 to 0x1764F82, then two NOPs.
     changes.push_back(host.patch(sym::sdl_ime_ui_less, {0xE9, 0x27, 0x01, 0x00, 0x00, 0x90, 0x90}));
-    return 24;
+    return 24 + unicode_patch::load_one_line_fields(host);
 }
 
 }  // namespace unicode_patch

@@ -122,7 +122,8 @@ struct Natives {
 
 // Where the text a routine lays out may break (line_breaks), set at its first character.
 // Per thread, as the original's: a shared_ptr assigned on two threads at once frees twice.
-thread_local std::shared_ptr<const eu4unicode::FormattedText> g_main_breaks, g_button_breaks, g_popup_breaks, g_fit_breaks;
+thread_local std::shared_ptr<const eu4unicode::FormattedText> g_main_breaks, g_button_breaks, g_popup_breaks, g_fit_breaks,
+    g_list_breaks;
 
 // --- the main text routine (0x15988E0) ---
 
@@ -380,6 +381,38 @@ void list_measure(Cpu& c) noexcept {
     load_float(c.xmm[6], c.r8 + 0x848);
     c.r12 = glyph(c.r8, d);
     test_flags(c, c.r12);
+}
+
+// 0x159F510 splits a text into lines, breaking one at its last space (R14D and R15D, the width
+// since it in XMM8) or, without one, at the glyph that does not fit: a Latin name in Chinese
+// text was cut in two. A line may also break before a glyph where Unicode's rules allow it (EU4
+// Harmony's fitted_text.rs). RDI is the text, RAX its characters, ESI (and RDX) the glyph.
+void list_wrap(Cpu& c) noexcept {
+    // The text of the last glyph asked about, whose breaks g_list_breaks are.
+    static thread_local std::uint64_t source = 0, characters = 0, size = 0;
+    static thread_local std::uint32_t last = 0;
+    const auto offset = static_cast<std::uint32_t>(c.rsi);
+    const auto text = engine_text(c.rdi);
+    if (c.rdi != source || c.rax != characters || text.size() != size || offset <= last) {
+        g_list_breaks = line_breaks(text);
+        source = c.rdi;
+        characters = c.rax;
+        size = text.size();
+    }
+    last = offset;
+    if (at<char>(c.rax + c.rdx) == ' ' || line_before(g_list_breaks.get(), offset)) {
+        c.xmm[8] = {};
+        c.r14 = low(c.rsi);
+    }
+    c.r15 = low(c.r14);
+}
+
+// The line after one broken at R15D: past the space there, or from the character there.
+void list_wrap_start(Cpu& c) noexcept {
+    const auto value = engine_text(c.rdi);
+    const auto offset = static_cast<std::uint32_t>(c.r15);
+    c.r12 = low(c.r15 + (offset < value.size() && value[offset] == ' ' ? 1 : 0));
+    at<std::uint32_t>(c.rbp + 0x128) = static_cast<std::uint32_t>(c.r12);
 }
 
 void list_advance(Cpu& c) noexcept {
@@ -1007,6 +1040,8 @@ std::size_t load_text_blocks(anvil::Host& host, std::vector<anvil::Change>& chan
     replace(sym::split_format_block, split_format);
     replace(sym::list_format_block, list_format);
     replace(sym::list_measure_block, list_measure);
+    replace(sym::list_wrap_block, list_wrap);
+    replace(sym::list_wrap_start_block, list_wrap_start);
     replace(sym::list_advance_block, list_advance);
     replace(sym::alternate_format_block, alternate_format);
     replace(sym::alternate_measure_block, alternate_measure);
