@@ -30,6 +30,8 @@
 #include "glyph_pages.hpp"
 #include "glyph_sets.hpp"
 #include "text_drawing.hpp"
+#include "sharp_text.hpp"
+#include "text_pixels.hpp"
 
 namespace unicode_patch {
 
@@ -843,10 +845,29 @@ anvil::HookOf<sym::load_font_atlas> g_load_font;
 bool g_redirect = false;
 bool g_system_glyphs = false;
 
+// Stage 3 (text_pixels.hpp): a font whose page is drawn denser than its GUI units takes a line as
+// many times taller and one over as much as its scale, so that it keeps its GUI units. Once, as it
+// loads: its scale is still the 1.0 the game makes fonts with.
+std::atomic<std::uint64_t> g_dense_fonts{0};
+
+void make_font_dense(std::uintptr_t font, float density) noexcept {
+    if (!(density > 1.0f) || at<float>(font + 0x968) != 1.0f) return;
+    if (const auto dense = dense_line(at<std::int32_t>(font + 0x960), density)) {
+        at<std::int32_t>(font + 0x960) = dense->line_height;
+        at<float>(font + 0x968) = dense->scale;
+        g_dense_fonts.fetch_add(1, std::memory_order_relaxed);
+    }
+}
+
 void load_font(void* font) noexcept {
     if (g_redirect) redirect_font(font);
     const auto address = reinterpret_cast<std::uintptr_t>(font);
-    if (g_system_glyphs) begin_font_page(engine_text(address + 0xE0));
+    if (g_system_glyphs) {
+        // The UI scale as the game's loader reads it: the font's graphics context (font+0x48), +0x32600.
+        const auto context = at<std::uintptr_t>(address + 0x48);
+        const bool sharp = context && sharp_text_loaded();
+        begin_font_page(engine_text(address + 0xE0), sharp ? font_density(at<float>(context + 0x32600)) : 1.0f);
+    }
     g_load_font.next(font);
     const auto table = reinterpret_cast<void* const*>(address + 0x120);
     if (g_system_glyphs) {
@@ -854,6 +875,8 @@ void load_font(void* font) noexcept {
             const FontLine line{at<std::int32_t>(address + 0x960), at<std::int32_t>(address + 0x964)};
             // A later font of the page (the texture manager had it) shares the first one's source.
             attach_glyph_source(table, page_key(address), end_font_page(engine_text(address + 0xE0), line));
+            // The page's density, not this load's UI scale: a later font draws from the same glyphs.
+            make_font_dense(address, glyph_source_density(table));
         } catch (...) {
         }
     }
@@ -883,6 +906,8 @@ std::size_t load_font_loader(anvil::Host& host, std::vector<anvil::Change>& chan
     g_system_glyphs = system_glyphs && load_glyph_pages(host);
     // Mei's fonts have no glyphs of their own: without run-time glyphs the game keeps its fonts.
     g_redirect = redirect && g_system_glyphs && load_font_redirect(host, mod_fonts);
+    // Stage 3: Mei's interface fonts drawn as dense as the UI scale, a texel to a pixel.
+    if (g_redirect) load_sharp_text(host, changes);
     host.hook(g_load_font, sym::load_font_atlas, load_font);
     return changes.size() - start + 2 + (g_system_glyphs ? 2 : 0);
 }

@@ -1520,6 +1520,14 @@ memory = "read"
 type = "char"
 note = "the seven characters a restricted text field refuses (consume_editor_commit)"
 
+[symbol.text_texture_powers_of_two]
+build."eu4-1.37.5-steam-win64" = { rva = 0x2453EC9 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x2417B4E }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x2417B4E }
+memory = "write"
+type = "uint8_t"
+note = "nonzero when the game makes the texture a button's or tooltip's text is drawn into a power of two across and down (read at 0x1597890)"
+
 [symbol.lower_ascii_text]
 sha256 = "C4D43C27D1D1338CDADD645D1D8826E3E2C181B72469737625993E0871097D9C"
 size = 16
@@ -1589,6 +1597,93 @@ build."eu4-1.37.5.0-gog-win64" = { rva = 0xFD5C67 }
 memory = "code"
 resume = "map_straight_scale_return"
 note = "a straight label's scale in 0xFD7200: movss xmm2, [rax+0x6b0]; the plugin multiplies it by map_name_size"
+
+[symbol.main_text_begin_block]
+sha256 = "BD1D58FDB455D972FDEEB64FE82C64DB4A5707435C0B029FD255E5B469E8ECC7"
+size = 7
+build."eu4-1.37.5-steam-win64" = { rva = 0x159A1EA }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1590D0A }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1590D0A }
+memory = "code"
+resume = "main_text_begin_return"
+note = "main text (0x15988E0, the font in r14) once it has set its origin at [rbp-0x20]: mov rax, -1; the plugin reads where the pixels are for the call"
+
+[symbol.main_text_quad_block]
+sha256 = "65B0BD10DDECC089DBE38BA2B27704D545BA8599EFDA36476AA0A4983A883E2A"
+size = 12
+build."eu4-1.37.5-steam-win64" = { rva = 0x159A954 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1591474 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1591474 }
+memory = "code"
+resume = "main_text_quad_return"
+note = "main text's glyph (rdx) once its corners are known (left xmm4 and [rsp+0x50], right xmm14, bottom xmm2 and [rsp+0x70], top xmm15): movsx eax, word [rdx]; movd xmm0, [r14+0x978]; the plugin puts the corners of a dense font's glyph on pixel edges"
+
+[symbol.button_quad_block]
+sha256 = "610AB6A37AED912E4C42F2CBD9603E6A82A3571DB59BDE3067E84677D3855A81"
+size = 11
+build."eu4-1.37.5-steam-win64" = { rva = 0x159858C }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x158F0AC }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x158F0AC }
+memory = "code"
+resume = "button_quad_return"
+note = "button text's glyph (r8, font rdi) where its bottom (xmm1) is cut to whole GUI units: cvttss2si eax, xmm1; movd xmm2, eax; cvtdq2ps xmm2, xmm2; the plugin keeps the four corners as floats (with button_left_float, button_top_float and button_right_float) and puts a dense font's on pixel edges"
+
+[symbol.texture_shown_block]
+sha256 = "A5F78665C8A87467F59F0C2BA4F9E7E09296C4B77FB87E672BC016635B572111"
+size = 10
+build."eu4-1.37.5-steam-win64" = { rva = 0x1551A73 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1548993 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1548993 }
+memory = "code"
+resume = "texture_shown_return"
+note = "a text texture's element (rbx) shown, before its matrix ([rbp-0x40]) goes to the constants: mov r9d, -1; lea r8, [rbp-0x40]; the plugin shows a texture made in pixels at its own size"
+
+[symbol.texture_kept_block]
+sha256 = "8A2CC8009499546940AECE68786D202B71780E860FFFA5C2D90D7B4B045CE2A5"
+size = 18
+build."eu4-1.37.5-steam-win64" = { rva = 0x15978BF }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x158E3DF }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x158E3DF }
+memory = "code"
+resume = "texture_kept_remake"
+note = "button text (font rdi): whether the texture kept ([rsp+0x48]) is the size wanted ([rbp-0x68]), then texture_kept_reuse; the plugin compares the pixels a dense font's text takes"
+
+[symbol.texture_make_block]
+sha256 = "7E379178AE766235C0F96862D53CACF3DEEA61ED1F055EF7A264A0F178F51EE5"
+size = 12
+build."eu4-1.37.5-steam-win64" = { rva = 0x15978FD }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x158E41D }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x158E41D }
+memory = "code"
+resume = "texture_make_return"
+note = "button text (font rdi) makes its texture, r10d by r8d: mov r9d, 0xb; mov edx, r10d; mov rcx, r12; the plugin makes a dense font's texture in pixels"
+
+[symbol.button_left_float]
+sha256 = "E520C2CFF4611F758B0101B721E80E00491555F711B7F5B3A5F3A87399D76E44"
+size = 3
+build."eu4-1.37.5-steam-win64" = { rva = 0x159859C }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x158F0BC }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x158F0BC }
+memory = "code"
+note = "button text's glyph left: cvtdq2ps xmm0, xmm0; the plugin makes it a NOP"
+
+[symbol.button_top_float]
+sha256 = "3AB4CFF6E33205C91B39C1CA054F09452AB4B2B830E8F8F6596EB82655B59703"
+size = 3
+build."eu4-1.37.5-steam-win64" = { rva = 0x1598601 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x158F121 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x158F121 }
+memory = "code"
+note = "button text's glyph top: cvtdq2ps xmm7, xmm7; the plugin makes it a NOP"
+
+[symbol.button_right_float]
+sha256 = "E520C2CFF4611F758B0101B721E80E00491555F711B7F5B3A5F3A87399D76E44"
+size = 3
+build."eu4-1.37.5-steam-win64" = { rva = 0x1598643 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x158F163 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x158F163 }
+memory = "code"
+note = "button text's glyph right: cvtdq2ps xmm0, xmm0; the plugin makes it a NOP"
 
 [symbol.country_find_call_efc38f]
 build."eu4-1.37.5-steam-win64" = { rva = 0xEFC38F, sha256 = "F40CFEEC99BBE45204609F0B9E5362BCB178BB0AFC50057B1A5414594D6B7EC4", size = 5 }
@@ -2019,6 +2114,15 @@ build."eu4-1.37.5.0-gog-win64" = { rva = 0x1547358 }
 memory = "code"
 note = "where a replaced block continues"
 
+[symbol.texture_shown_return]
+sha256 = "E402DAB3E953D5DACC0C300C7B7763538BD9B55B2AD9006027CB64CE91EB25F1"
+size = 4
+build."eu4-1.37.5-steam-win64" = { rva = 0x1551A7D }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x154899D }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x154899D }
+memory = "code"
+note = "where a replaced block continues"
+
 [symbol.input_return]
 build."eu4-1.37.5-steam-win64" = { rva = 0x156A22A, sha256 = "4A08229D42D9EB9C405CA0AD84C17F5B93C93D6FD8253FAEF8BF8CDC04062111", size = 4 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x1560D4A, sha256 = "87BF27BA3F8183C25D0F753C069253B809255829C46972C1DBA8CECE861EB1FD", size = 4 }
@@ -2155,6 +2259,33 @@ build."eu4-1.37.5.0-gog-win64" = { rva = 0x158DFFF, sha256 = "286034CF0FE5B51D46
 memory = "code"
 note = "where a replaced block continues"
 
+[symbol.texture_kept_remake]
+sha256 = "3B66CE60225F9A58344C65E0730B6B5AF52CE1571245BF0605EC100A2F2AF0D8"
+size = 4
+build."eu4-1.37.5-steam-win64" = { rva = 0x15978D1 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x158E3F1 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x158E3F1 }
+memory = "code"
+note = "where a replaced block continues"
+
+[symbol.texture_make_return]
+sha256 = "05D175311BE2ED379DAC9EA1CE3DC53F5C7ED9AC96444178E5AD97D6F2E8752F"
+size = 4
+build."eu4-1.37.5-steam-win64" = { rva = 0x1597909 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x158E429 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x158E429 }
+memory = "code"
+note = "where a replaced block continues"
+
+[symbol.texture_kept_reuse]
+sha256 = "FBD21AD2948DC3BA0C67423B0FADDEAD69DC65C42A2ED2D5BFFA6CDBE8F5830A"
+size = 4
+build."eu4-1.37.5-steam-win64" = { rva = 0x159791B }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x158E43B }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x158E43B }
+memory = "code"
+note = "where a replaced block continues"
+
 [symbol.button_draw_format_return]
 sha256 = "D8E70A0D011AB5531665841DA9B0AD21ECDD283CEDBD8198AB40BE24FE65BA96"
 size = 4
@@ -2188,6 +2319,15 @@ size = 4
 build."eu4-1.37.5-steam-win64" = { rva = 0x15983B9 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x158EED9 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x158EED9 }
+memory = "code"
+note = "where a replaced block continues"
+
+[symbol.button_quad_return]
+sha256 = "ED68E6866207BD767BD0AE85493A82E6A3D21847812523CB9B3E113E2A7C5E3E"
+size = 4
+build."eu4-1.37.5-steam-win64" = { rva = 0x1598597 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x158F0B7 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x158F0B7 }
 memory = "code"
 note = "where a replaced block continues"
 
@@ -2277,6 +2417,13 @@ build."eu4-1.37.5.0-gog-win64" = { rva = 0x15903E7, sha256 = "3817406F083D64756D
 memory = "code"
 note = "where a replaced block continues"
 
+[symbol.main_text_begin_return]
+build."eu4-1.37.5-steam-win64" = { rva = 0x159A1F1, sha256 = "286B672C1CED3380D2C0496F1B4FAC336F7CECC46D2E2A8CB481A81774107AD5", size = 4 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1590D11, sha256 = "B2FE1BFDA4BA75FC75F55C4457CC51E0FD42DC83A2B056E2EEBE025113E58475", size = 4 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1590D11, sha256 = "B2FE1BFDA4BA75FC75F55C4457CC51E0FD42DC83A2B056E2EEBE025113E58475", size = 4 }
+memory = "code"
+note = "where a replaced block continues"
+
 [symbol.main_format_return]
 sha256 = "C6E2D68C900E0C6434A912F90E1A062F50C46AAC57C3EF0F3A7A2FF3BCF7B658"
 size = 4
@@ -2310,6 +2457,15 @@ size = 4
 build."eu4-1.37.5-steam-win64" = { rva = 0x159A7AC }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x15912CC }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x15912CC }
+memory = "code"
+note = "where a replaced block continues"
+
+[symbol.main_text_quad_return]
+sha256 = "A2E52E17C175F8FA15741D4D0048F70782F4884D7551DA9CCA4ECEE9683FB170"
+size = 4
+build."eu4-1.37.5-steam-win64" = { rva = 0x159A960 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x1591480 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x1591480 }
 memory = "code"
 note = "where a replaced block continues"
 

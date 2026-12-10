@@ -221,6 +221,23 @@ void attach_glyph_source(void* const* table, std::string_view page, std::shared_
     }
 }
 
+float glyph_source_density(void* const* table) noexcept {
+    if (!table) return 1.0f;
+    try {
+        std::shared_ptr<Set> set;
+        {
+            std::shared_lock lock(g_mutex);
+            const auto found = g_fonts.find(identity(table));
+            if (found == g_fonts.end()) return 1.0f;
+            set = found->second.set;
+        }
+        std::lock_guard set_lock(set->mutex);
+        return set->source ? set->source->density() : 1.0f;
+    } catch (...) {
+        return 1.0f;
+    }
+}
+
 const NativeGlyph* draw_glyph(void* const* table, std::uint32_t scalar) noexcept {
     if (!table || !in_range(scalar)) return nullptr;
     try {

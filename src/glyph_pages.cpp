@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <format>
 #include <optional>
@@ -15,6 +16,7 @@
 
 #include "localisation.hpp"
 #include "system_fonts.hpp"
+#include "text_pixels.hpp"
 
 namespace unicode_patch {
 
@@ -38,7 +40,9 @@ constexpr std::uint32_t kMeiSide = 2048, kMeiMapSide = 4096, kMeiMapLevels = 4;
 // The first glyphs drawn and refused are logged; later ones only counted.
 constexpr std::uint64_t kLogged = 20;
 
-std::atomic<std::uint64_t> g_pages{0}, g_strip_bytes{0}, g_full{0}, g_draw_us{0}, g_mei_pages{0}, g_mei_bytes{0};
+std::atomic<std::uint64_t> g_pages{0}, g_strip_bytes{0}, g_full{0}, g_draw_us{0}, g_mei_pages{0}, g_mei_bytes{0},
+    g_dense_pages{0};
+std::atomic<IDirect3DDevice9*> g_device{nullptr};
 std::atomic<std::uint64_t> g_logged_drawn{0}, g_logged_refused{0}, g_logged_loads{0}, g_other_formats{0};
 
 std::string ascii_lower(std::string_view text) {
@@ -62,6 +66,10 @@ public:
     std::optional<std::uint32_t> file_ink;
     // One of Mei's fonts (stage 2): the whole page is drawn, at the font's size.
     bool mei = false, mei_map = false;
+    // Stage 3: pixels a GUI unit of its fonts takes (one of Mei's interface pages above UI scale 1).
+    float dense = 1.0f;
+    // One of Mei's: its fonts' line in GUI units, which is the em of their glyphs.
+    std::int32_t gui_line = 0;
     // Set at the end of the font's load.
     std::string path;
     FontLine line;
@@ -115,6 +123,8 @@ public:
         return drawn;
     }
 
+    float density() const noexcept override { return dense; }
+
 private:
     // The reference glyph's ink box in the system face, per language and em.
     std::optional<InkBox> reference_box;
@@ -123,6 +133,13 @@ private:
     float reference_em = 0;
 
     bool draw_glyph(std::uint32_t scalar, const GlyphLookup& own, NativeGlyph& record) noexcept {
+        InkBox box;
+        if (!draw_ink(scalar, own, record, box)) return false;
+        if (mei && dense > 1.0f) record.advance = dense_advance(box.advance / dense, gui_line, dense);
+        return true;
+    }
+
+    bool draw_ink(std::uint32_t scalar, const GlyphLookup& own, NativeGlyph& record, InkBox& box) noexcept {
         if (full) return false;
         const auto language = translation_language();
         const NativeGlyph* reference = nullptr;
@@ -135,7 +152,7 @@ private:
                     reference_of = s;
                     break;
                 }
-        const float em = mei ? static_cast<float>(line.line_height) : fit_em(reference, line, system_face_metrics(language, bold));
+        const float em = mei ? static_cast<float>(gui_line) * dense : fit_em(reference, line, system_face_metrics(language, bold));
         last_em = em;
         last_failure = "";
         const InkBox* reference_ink = nullptr;
@@ -155,6 +172,7 @@ private:
             return false;
         }
         last_face = glyph->face;
+        box = glyph->box;
         if (!glyph->box.width) {  // no ink: only its advance
             record = fit_glyph(glyph->box, 0, 0, reference_ink ? reference : nullptr, reference_ink, line);
             return true;
@@ -277,6 +295,7 @@ private:
 struct Loading {
     bool active = false;
     bool mei = false, mei_map = false;
+    float density = 1.0f;
     std::shared_ptr<Page> page;
 };
 thread_local Loading t_loading;
@@ -284,6 +303,7 @@ thread_local Loading t_loading;
 HRESULT create_texture(IDirect3DDevice9* device, UINT width, UINT height, UINT mips, DWORD usage, D3DFORMAT d3d_format,
                        D3DPOOL pool, IDirect3DTexture9** out) noexcept {
     auto& loading = t_loading;
+    if (device) g_device.store(device, std::memory_order_relaxed);
     if (!loading.active || loading.page || !device || !out)
         return g_create_texture.next(device, width, height, mips, usage, d3d_format, pool, out);
     const auto format = page_format(static_cast<std::uint32_t>(d3d_format));
@@ -295,8 +315,8 @@ HRESULT create_texture(IDirect3DDevice9* device, UINT width, UINT height, UINT m
     const UINT max_height = SUCCEEDED(device->GetDeviceCaps(&caps)) ? caps.MaxTextureHeight : 0;
     if (loading.mei) {
         // Mei's font: a 4x4 file whose page is made whole, every glyph drawn on it (stage 2).
-        const UINT side = std::min({loading.mei_map ? kMeiMapSide : kMeiSide, static_cast<UINT>(caps.MaxTextureWidth),
-                                    max_height});
+        const UINT most = std::min(static_cast<UINT>(caps.MaxTextureWidth), max_height);
+        const UINT side = loading.mei_map ? std::min(kMeiMapSide, most) : dense_page_side(kMeiSide, loading.density, most);
         const UINT levels = loading.mei_map ? kMeiMapLevels : 1;
         if (side >= 256) {
             const auto hr = g_create_texture.next(device, side, side, levels, usage & ~D3DUSAGE_AUTOGENMIPMAP,
@@ -313,6 +333,7 @@ HRESULT create_texture(IDirect3DDevice9* device, UINT width, UINT height, UINT m
                 page->align = page->levels > 1 ? 32 : 4;
                 page->mei = true;
                 page->mei_map = loading.mei_map;
+                page->dense = loading.density;
                 loading.page = std::move(page);
                 return hr;
             }
@@ -436,12 +457,16 @@ bool load_glyph_pages(anvil::Host& host) {
     }
 }
 
-void begin_font_page(std::string_view path) noexcept {
+void begin_font_page(std::string_view path, float density) noexcept {
     t_loading.active = true;
     t_loading.page.reset();
     t_loading.mei = path.starts_with(kMeiFonts);
     t_loading.mei_map = t_loading.mei && path.substr(kMeiFonts.size()) == "map";
+    // The map's names are drawn on the map, which the UI scale does not stretch.
+    t_loading.density = t_loading.mei && !t_loading.mei_map ? std::clamp(density, 1.0f, kMostDense) : 1.0f;
 }
+
+IDirect3DDevice9* glyph_device() noexcept { return g_device.load(std::memory_order_relaxed); }
 
 std::shared_ptr<GlyphSource> end_font_page(std::string_view path, FontLine line) noexcept {
     auto page = std::move(t_loading.page);
@@ -450,6 +475,16 @@ std::shared_ptr<GlyphSource> end_font_page(std::string_view path, FontLine line)
     try {
         page->path = std::string(path);
         page->line = line;
+        page->gui_line = line.line_height;
+        if (page->dense > 1.0f) {
+            // Its glyphs are drawn as many times larger, the font's line (sharp_text.cpp, as the font
+            // loads) as many times denser.
+            const auto dense = dense_line(line.line_height, page->dense);
+            page->line = {dense ? dense->line_height
+                                : static_cast<std::int32_t>(std::ceil(static_cast<float>(line.line_height) * page->dense)),
+                          static_cast<std::int32_t>(std::lround(static_cast<float>(line.base) * page->dense))};
+            g_dense_pages.fetch_add(1, std::memory_order_relaxed);
+        }
         const auto lower = ascii_lower(path);
         page->bold = lower.find("bold") != std::string::npos;
         if (page->mei) {
@@ -477,10 +512,12 @@ std::shared_ptr<GlyphSource> end_font_page(std::string_view path, FontLine line)
 std::string glyph_pages_summary() {
     const auto usage = glyph_set_usage();
     return std::format("run-time glyphs ({}): {} pages with a strip ({} KiB of level 0), {} of Mei's fonts ({} KiB of "
-                       "level 0, {} glyphs below U+0100 drawn for them), {} glyphs drawn from system fonts and {} "
-                       "refused in {} ms, {} pages full, {} pages in other formats",
+                       "level 0, {} of them denser than their GUI units, {} glyphs below U+0100 drawn for them), {} "
+                       "glyphs drawn from system fonts and {} refused in {} ms, {} pages full, {} pages in other "
+                       "formats",
                        language_name(translation_language()), g_pages.load(), g_strip_bytes.load() / 1024,
-                       g_mei_pages.load(), g_mei_bytes.load() / 1024, usage.byte_glyphs, usage.drawn, usage.refused,
+                       g_mei_pages.load(), g_mei_bytes.load() / 1024, g_dense_pages.load(), usage.byte_glyphs,
+                       usage.drawn, usage.refused,
                        g_draw_us.load() / 1000, g_full.load(), g_other_formats.load());
 }
 

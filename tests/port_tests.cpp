@@ -33,6 +33,7 @@ int glyph_cells_tests();    // glyph_cells_tests.cpp: its failures
 int short_names_tests();    // short_names_tests.cpp: its failures
 int achievements_tests();  // achievements_tests.cpp: its failures
 int name_order_tests();    // name_order_tests.cpp: its failures
+int text_pixels_tests();    // text_pixels_tests.cpp: its failures
 
 int main() {
     using eu4unicode::display_search_contains;
@@ -192,6 +193,7 @@ int main() {
     g_failures += glyph_cells_tests();
     g_failures += short_names_tests();
     g_failures += achievements_tests();
+    g_failures += text_pixels_tests();
     std::printf("%s\n", g_failures == 0 ? "ok" : "failed");
     return g_failures == 0 ? 0 : 1;
 }

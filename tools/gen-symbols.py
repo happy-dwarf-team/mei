@@ -174,6 +174,12 @@ INLINE = {
     "editor_restricted_characters": (0x1D91328, 'type = "char"',
                                      "the seven characters a restricted text field refuses (consume_editor_commit)"),
 }
+# Game data this plugin reads that the game writes (memory "write"): Steam address, type and note.
+OWN_DATA = {
+    "text_texture_powers_of_two": (0x2453EC9, 'type = "uint8_t"',
+                                   "nonzero when the game makes the texture a button's or tooltip's text is drawn into "
+                                   "a power of two across and down (read at 0x1597890)"),
+}
 # Game functions this plugin hooks whole where the original replaces a block in their loop, with
 # their C signatures: one call per text instead of one block per byte (lab #140).
 OWN_HOOKS = {
@@ -203,6 +209,38 @@ OWN_BLOCKS = {
                "the plugin multiplies the scale by map_name_size"),
     0xFD7457: ("map_straight_scale_block", 8, 0xFD745F, "map_straight_scale_return",
                "a straight label's scale in 0xFD7200: movss xmm2, [rax+0x6b0]; the plugin multiplies it by map_name_size"),
+    # Sharp text above UI scale 1 (docs/run-time-glyphs.md, stage 3): the glyphs of a font drawn denser than its
+    # GUI units are placed on whole pixels, and button text is drawn into a texture of as many pixels.
+    0x159A1EA: ("main_text_begin_block", 7, 0x159A1F1, "main_text_begin_return",
+                "main text (0x15988E0, the font in r14) once it has set its origin at [rbp-0x20]: mov rax, -1; "
+                "the plugin reads where the pixels are for the call"),
+    0x159A954: ("main_text_quad_block", 12, 0x159A960, "main_text_quad_return",
+                "main text's glyph (rdx) once its corners are known (left xmm4 and [rsp+0x50], right xmm14, bottom "
+                "xmm2 and [rsp+0x70], top xmm15): movsx eax, word [rdx]; movd xmm0, [r14+0x978]; the plugin puts "
+                "the corners of a dense font's glyph on pixel edges"),
+    0x159858C: ("button_quad_block", 11, 0x1598597, "button_quad_return",
+                "button text's glyph (r8, font rdi) where its bottom (xmm1) is cut to whole GUI units: "
+                "cvttss2si eax, xmm1; movd xmm2, eax; cvtdq2ps xmm2, xmm2; the plugin keeps the four corners as "
+                "floats (with button_left_float, button_top_float and button_right_float) and puts a dense font's "
+                "on pixel edges"),
+    0x1551A73: ("texture_shown_block", 10, 0x1551A7D, "texture_shown_return",
+                "a text texture's element (rbx) shown, before its matrix ([rbp-0x40]) goes to the constants: "
+                "mov r9d, -1; lea r8, [rbp-0x40]; the plugin shows a texture made in pixels at its own size"),
+    0x15978BF: ("texture_kept_block", 18, 0x15978D1, "texture_kept_remake",
+                "button text (font rdi): whether the texture kept ([rsp+0x48]) is the size wanted ([rbp-0x68]), "
+                "then texture_kept_reuse; the plugin compares the pixels a dense font's text takes"),
+    0x15978FD: ("texture_make_block", 12, 0x1597909, "texture_make_return",
+                "button text (font rdi) makes its texture, r10d by r8d: mov r9d, 0xb; mov edx, r10d; mov rcx, r12; "
+                "the plugin makes a dense font's texture in pixels"),
+}
+# Further places a replaced block of this plugin continues at, besides its resume.
+OWN_CONTINUATIONS = {0x159791B: "texture_kept_reuse"}
+# Instructions this plugin replaces with a three-byte NOP: button text converts its glyph's corners from whole GUI
+# units to floats there, which button_quad_block leaves as floats already.
+OWN_PATCHES = {
+    0x159859C: ("button_left_float", 3, "button text's glyph left: cvtdq2ps xmm0, xmm0"),
+    0x1598601: ("button_top_float", 3, "button text's glyph top: cvtdq2ps xmm7, xmm7"),
+    0x1598643: ("button_right_float", 3, "button text's glyph right: cvtdq2ps xmm0, xmm0"),
 }
 # Mei's own hooks of the achievements window (EU4 Harmony's achievements module): the size of the
 # declared bytes, the C signature and what the function does.
@@ -391,6 +429,8 @@ for name, (rva, kind, note) in INLINE.items():
                 f'note = "{note}"', ""]
     else:
         out += [f"[symbol.{name}]", *where(name, rva, 0), 'memory = "read"', kind, f'note = "{note}"', ""]
+for name, (rva, kind, note) in OWN_DATA.items():
+    out += [f"[symbol.{name}]", *where(name, rva, 0), 'memory = "write"', kind, f'note = "{note}"', ""]
 for name, (rva, signature, note) in OWN_HOOKS.items():
     out += [f"[symbol.{name}]", *where(name, rva, 16), 'memory = "code"', f'signature = "{signature}"',
             f'note = "{note}"', ""]
@@ -398,6 +438,11 @@ for rva, (name, size, resume, resume_name, note) in OWN_BLOCKS.items():
     out += [f"[symbol.{name}]", *where(name, rva, size), 'memory = "code"', f'resume = "{resume_name}"',
             f'note = "{note}"', ""]
     continuations.setdefault(resume, resume_name)
+for rva, name in OWN_CONTINUATIONS.items():
+    continuations.setdefault(rva, name)
+for rva, (name, size, note) in OWN_PATCHES.items():
+    out += [f"[symbol.{name}]", *where(name, rva, size), 'memory = "code"',
+            f'note = "{note}; the plugin makes it a NOP"', ""]
 for rva, (name, size, note) in CALL_SITES.items():
     out += [f"[symbol.{name}]", *where(name, rva, size), 'memory = "code"',
             f'note = "{note}; the plugin maps where it returns to the Steam address the original checks"', ""]
