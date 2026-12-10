@@ -132,12 +132,20 @@ void* on_idea_label(void* result, const void* modifier, int level, int max_lengt
 // Save names: the game turns a save's name into Latin letters (transliterate_save_path),
 // so a Chinese country's default save became aaa1444_11_11.eu4. As in the original, the calls
 // of the save menus, the ironman dialog and the save path skip it; the path keeps it unless it
-// is a save's path in UTF-8, and the file system's own check of illegal characters stays.
+// is a save's path in UTF-8, and the file system's own check of illegal characters stays. A name
+// that mixes UTF-8 with Windows-1252 (game_text.hpp) becomes UTF-8, as file names are.
 anvil::FunctionHook<void(void* text)> g_save_path;
 void on_save_path(void* text) noexcept {
     const auto* path = static_cast<const eu4unicode::EngineString*>(text);
     const std::string_view value(path->data(), static_cast<std::size_t>(path->size));
-    if (value.starts_with("save games/") && eu4unicode::valid_utf8(value)) return;
+    try {
+        if (const auto utf8 = unicode_patch::utf8_save_path(value)) {
+            if (*utf8 != value) g_assign_text(text, utf8->data(), utf8->size());
+            return;
+        }
+    } catch (...) {
+        // The game's own name for it.
+    }
     g_save_path.next(text);
 }
 

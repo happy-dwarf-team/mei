@@ -6,6 +6,7 @@
 #include <optional>
 #include <utility>
 
+#include "legacy_text.hpp"
 #include "native_legacy_import.hpp"
 #include "native_yaml.hpp"
 #include "yaml_input.hpp"
@@ -43,6 +44,11 @@ void rejected(std::string_view source, int line, std::string_view key, std::size
     if (!g_warn || n > kLoggedRejections) return;
     if (n == kLoggedRejections) {
         g_warn("further rejected values are only counted");
+        return;
+    }
+    if (source != "localization") {
+        g_warn(std::format("damaged EU4DLL text kept as it is: {}, line {}, byte {} of a {}: {}", source.substr(0, 300),
+                           line, offset, key.substr(0, 200), error));
         return;
     }
     g_warn(std::format("rejected text import: {}, line {}, key {}, byte {}: {}", source.substr(0, 300), line,
@@ -198,6 +204,35 @@ bool token_has_legacy_escape(const char* text, std::size_t capacity) noexcept {
     return false;
 }
 
+std::string decode_readable_escapes(std::string_view text) {
+    constexpr std::size_t kEscape = 3;  // the marker and a UTF-16 unit's two bytes
+    std::string result;
+    result.reserve(text.size());
+    while (!text.empty()) {
+        std::size_t taken = 1;
+        if (static_cast<unsigned char>(text[0] - 0x10) < 4) {
+            // One escape, or the two of a surrogate pair.
+            for (const std::size_t size : {kEscape, 2 * kEscape}) {
+                if (text.size() < size) break;
+                // The whole escape is skipped when it makes no character: its bytes are no markers.
+                taken = kEscape;
+                const auto decoded =
+                    eu4unicode::decode_legacy_text(text.substr(0, size), eu4unicode::LegacyPayload::raw_bytes);
+                if (decoded.error == eu4unicode::LegacyError::none) {
+                    result += decoded.text;
+                    text.remove_prefix(size);
+                    taken = 0;
+                    break;
+                }
+                if (decoded.error != eu4unicode::LegacyError::unpaired_surrogate) break;
+            }
+        }
+        result.append(text.substr(0, taken));
+        text.remove_prefix(taken);
+    }
+    return result;
+}
+
 LexerCounts lexer_counts() noexcept {
     const auto legacy = eu4unicode::legacy_import_counts();
     const auto values = g_rejected_values.load(std::memory_order_relaxed);
@@ -207,8 +242,8 @@ LexerCounts lexer_counts() noexcept {
 std::string lexer_summary() {
     const auto c = lexer_counts();
     return std::format("script lexer: {} script tokens and {} save tokens decoded from EU4DLL escapes, {} tokens "
-                       "rejected",
-                       c.script, c.binary, c.rejected);
+                       "with a damaged escape left as it is",
+                       c.script, c.binary, c.damaged);
 }
 
 }  // namespace unicode_patch

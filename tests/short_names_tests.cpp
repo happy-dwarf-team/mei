@@ -4,10 +4,12 @@
 // localisation import keeps and in the single bytes of scripts, saves and other patches.
 #include "game_text.hpp"
 #include "short_names.hpp"
+#include "unicode_services.hpp"
 
 #include <cstdio>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -52,6 +54,29 @@ int short_names_tests() {
     check(utf8_game_text(u(u8"Östra ") + "G\xF6taland") == u(u8"Östra Götaland"), "a UTF-8 and a Windows-1252 word");
     check(utf8_game_text("\xA7Y" + u(u8"法兰西") + "\xA7!") == u(u8"§Y法兰西§!"), "single-byte colour codes");
     check(utf8_game_text("a\xE4\xB8") == u(u8"aä¸"), "a cut sequence is Windows-1252");
+    // utf8_game_offset: a caret in mixed text, at the same character of its UTF-8.
+    using unicode_patch::utf8_game_offset;
+    const auto mixed = "\xD6" + u(u8"中") + "\x93z";  // Ö 中 “ z at 0, 1, 4, 5
+    check(utf8_game_offset(mixed, 0) == 0 && utf8_game_offset(mixed, 1) == 2, "after a Windows-1252 letter");
+    check(utf8_game_offset(mixed, 3) == 2, "inside a character: its start");
+    check(utf8_game_offset(mixed, 4) == 5 && utf8_game_offset(mixed, 5) == 8, "a letter of three bytes in UTF-8");
+    check(utf8_game_offset(mixed, 6) == utf8_game_text(mixed).size() && utf8_game_offset(mixed, 99) == 9, "the end");
+
+    // game_graphemes: boundaries in the game's own bytes.
+    using unicode_patch::game_graphemes;
+    using Offsets = std::vector<std::size_t>;
+    check(game_graphemes(mixed) == Offsets{0, 1, 4, 5, 6}, "mixed text by character");
+    check(game_graphemes("\xD6" + u(u8"e\u0301x")) == Offsets{0, 1, 4, 5}, "a combining mark stays with its letter");
+    check(game_graphemes(u(u8"中x")) == Offsets{0, 3, 4}, "UTF-8");
+    check(game_graphemes("") == eu4unicode::grapheme_boundaries(""), "no text");
+
+    // utf8_save_path: which save names stay as they are written.
+    using unicode_patch::utf8_save_path;
+    check(utf8_save_path("save games/Moskva.eu4") == "save games/Moskva.eu4", "an ASCII name");
+    check(utf8_save_path(u(u8"save games/奥斯曼.eu4")) == u(u8"save games/奥斯曼.eu4"), "a UTF-8 name");
+    check(utf8_save_path("save games/" + hunyadi) == u(u8"save games/匈雅提·亚诺什"), "a mixed name");
+    check(!utf8_save_path("save games/\xD6sterreich.eu4"), "a Windows-1252 name is the game's");
+    check(!utf8_save_path(u(u8"settings/中.txt")), "another path is the game's");
     check(utf8_game_text("\x81\x8D") == "\xC2\x81\xC2\x8D", "the bytes Windows-1252 leaves out");
 
     // Unit names: 15 - 3 = 12 columns are 6 Chinese characters.

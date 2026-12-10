@@ -6,9 +6,12 @@
 // is converted here before it reaches the original's code.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "native_search.hpp"
 
@@ -32,6 +35,18 @@ GameChar game_char(std::string_view text) noexcept;
 // sequences as they are, any other byte decoded as Windows-1252, the game's own
 // encoding without the original's localisation import.
 std::string utf8_game_text(std::string_view text);
+
+// Where the character that holds byte `offset` of `text` starts in utf8_game_text(text); the
+// end for an offset past it.
+std::size_t utf8_game_offset(std::string_view text, std::size_t offset) noexcept;
+
+// The byte offsets in `text` between which its graphemes lie, from 0 to its size: the original's
+// grapheme_boundaries for text that can mix encodings.
+std::vector<std::size_t> game_graphemes(std::string_view text);
+
+// A save's path in UTF-8 when its name has a UTF-8 character, also next to Windows-1252 ones.
+// None for a name without one, which the game turns into Latin letters, and for other paths.
+std::optional<std::string> utf8_save_path(std::string_view path);
 
 // Where the two substring searches Mei takes over beyond the original's return
 // on Steam, as EU4 Harmony 1.2.0 does: the ledger's country filter (0x11989BA)

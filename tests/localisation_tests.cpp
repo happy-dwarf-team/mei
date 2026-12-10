@@ -152,6 +152,20 @@ int localisation_tests() {
     check(!unicode_patch::token_has_legacy_escape(full, sizeof full), "the check ends at the buffer's end");
     check(unicode_patch::lexer_summary().find("0 script tokens") != std::string::npos, "the lexer's summary");
 
+    // What a token with a damaged escape keeps: the escapes it can read in UTF-8, all else as it is.
+    using unicode_patch::decode_readable_escapes;
+    check(decode_readable_escapes("Moskva") == "Moskva", "no escape");
+    check(decode_readable_escapes("a\x10\x2D\x4E" "b") == utf8(u8"a中b"), "a whole escape is decoded");
+    check(decode_readable_escapes("\x10\x2D\x4E\x10\x2D") == utf8(u8"中") + "\x10\x2D", "a cut escape stays");
+    check(decode_readable_escapes("\x10") == "\x10", "a lone marker stays");
+    check(decode_readable_escapes(std::string("\x10\x41\x00z", 4)) == std::string("\x10\x41\x00z", 4),
+          "an escape below U+0100 stays");
+    check(decode_readable_escapes("\x10\x42\xD8\x10\xB7\xDF") == utf8(u8"\U00020BB7"), "a surrogate pair");
+    check(decode_readable_escapes("\x10\x12\xD8" "ab\x10\x2D\x4E") == "\x10\x12\xD8" "ab" + utf8(u8"中"),
+          "a lone surrogate stays, and its bytes are no markers");
+    check(decode_readable_escapes("\xD6st\x10") == "\xD6st\x10", "Windows-1252 stays");
+    check(decode_readable_escapes("\x10\x01\xE1") == utf8(u8"\u0101"), "a character EU4DLL moved by 0xE000");
+
     // A token's rejection, which the original reports through the same diagnostic, is not
     // a localisation value's.
     eu4unicode::legacy_import_diagnostic("common/test.txt", 3, "script token", 0, "truncated legacy escape");

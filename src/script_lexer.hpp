@@ -13,7 +13,7 @@
 
 namespace unicode_patch {
 
-// Needs set_localisation_natives first: rejected tokens are reported as rejected
+// Needs set_localisation_natives first: damaged tokens are reported as rejected
 // values are. Returns the number of hooks.
 std::size_t load_script_lexer(anvil::Host& host);
 
