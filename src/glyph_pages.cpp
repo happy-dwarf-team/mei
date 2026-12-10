@@ -46,6 +46,7 @@ std::atomic<std::uint64_t> g_pages{0}, g_strip_bytes{0}, g_full{0}, g_draw_us{0}
     g_dense_pages{0};
 std::atomic<IDirect3DDevice9*> g_device{nullptr};
 std::atomic<std::uint64_t> g_logged_drawn{0}, g_logged_refused{0}, g_logged_loads{0}, g_other_formats{0};
+std::atomic<bool> g_logged_old{false};
 
 std::string ascii_lower(std::string_view text) {
     std::string lower(text);
@@ -332,7 +333,8 @@ HRESULT create_texture(IDirect3DDevice9* device, UINT width, UINT height, UINT m
     }
     D3DCAPS9 caps{};
     const UINT max_height = SUCCEEDED(device->GetDeviceCaps(&caps)) ? caps.MaxTextureHeight : 0;
-    if (loading.mei) {
+    // A page with glyphs of an earlier version's is one like a mod's: it stays, with a strip.
+    if (loading.mei && empty_page(width, height)) {
         // Mei's font: a 4x4 file whose page is made whole, every glyph drawn on it (stage 2).
         const UINT most = std::min(static_cast<UINT>(caps.MaxTextureWidth), max_height);
         const UINT side = loading.mei_map ? std::min(kMeiMapSide, most) : dense_page_side(kMeiSide, loading.density, most);
@@ -496,9 +498,14 @@ IDirect3DDevice9* glyph_device() noexcept { return g_device.load(std::memory_ord
 
 std::shared_ptr<GlyphSource> end_font_page(std::string_view path, FontLine line) noexcept {
     auto page = std::move(t_loading.page);
+    const bool mei = t_loading.mei, mei_map = t_loading.mei_map;
     t_loading = {};
     if (!page) return nullptr;
     try {
+        if (mei && !page->mei && !g_logged_old.exchange(true))
+            anvil::Host{}.warn("{} and the like in the game's files are an earlier Mei's, used as they are: for this "
+                               "version's fonts, put its mei-fonts.zip in their place",
+                               path);
         page->path = std::string(path);
         page->line = line;
         page->gui_line = line.line_height;
@@ -522,7 +529,7 @@ std::shared_ptr<GlyphSource> end_font_page(std::string_view path, FontLine line)
             g_mei_bytes.fetch_add(cell_pitch(page->format, page->width) * cell_rows(page->format, page->height),
                                   std::memory_order_relaxed);
         } else {
-            page->map = line.line_height > kMapLine;
+            page->map = mei_map || line.line_height > kMapLine;
             page->ink = page->map ? page->file_ink.value_or(kMapInk) : 0xFFFFFF;
             g_pages.fetch_add(1, std::memory_order_relaxed);
             g_strip_bytes.fetch_add(cell_pitch(page->format, page->width) *

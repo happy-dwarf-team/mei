@@ -254,7 +254,9 @@ text routine asks for it (`system_glyphs`, [run-time-glyphs.md](run-time-glyphs.
 - **The glyph.** `glyph()` in `src/text_blocks.cpp`, which every text routine asks, finds the
   character in no set: the page's source draws it with DirectWrite (`src/system_fonts.cpp`) in the
   face the system's font fallback picks from the base family of the translation's language
-  (Microsoft YaHei, Microsoft JhengHei, Yu Gothic UI or Malgun Gothic). The language comes from the
+  (Microsoft YaHei, Microsoft JhengHei, Yu Gothic UI or Malgun Gothic). Where that family is missing
+  (Proton has no Microsoft JhengHei and no Yu Gothic UI) or leads to no face, the other CJK families
+  are asked in turn (`language_faces`, `src/system_fonts.cpp`). The language comes from the
   localisation import's count of kana, Hangul and characters only one Chinese script writes
   (`translation_language`, `src/localisation.hpp`). Its size and place follow a glyph of the page's
   own (中, 国, 國, 的, あ, 한 or 가) when it has one, else the font's line height and base.
@@ -281,6 +283,15 @@ Mei's own fonts are drawn the same way, whole ([run-time-glyphs.md](run-time-gly
 - Every glyph is drawn at the font's size (the em is its line height, as Mei's atlases were), on
   the baseline of its base, in white. A character the page has no room for stays `?`, and the log line counts Mei's pages, the
   bytes of their level 0 and their glyphs drawn.
+
+Two checks keep text where Mei cannot draw it:
+
+- Before the first font of the game gives way, Mei draws an A and one character of the translation's
+  language (`system_fonts_draw`). If one has no ink, the game keeps its own fonts, which show at least
+  Latin text, and the log says why.
+- A page under `gfx/fonts/mei/` larger than 4×4 holds the glyphs of an earlier Mei's `mei-fonts.zip`,
+  which a GOG player unpacked into a local mod and an update of the plugin does not replace. It is
+  used as a mod's page is: its glyphs stay, and a missing one goes on a strip. The log says so.
 
 The map names' page holds distance fields instead of glyphs ([run-time-glyphs.md](run-time-glyphs.md)
 stage 4, as EU4 Harmony 1.3.2 does it; `src/map_field.hpp`, `src/map_shader.hpp`), so the names stay sharp at

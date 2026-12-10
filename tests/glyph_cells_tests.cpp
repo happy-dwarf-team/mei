@@ -8,9 +8,17 @@
 
 #include <cmath>
 #include <cstdio>
+#include <array>
 #include <cstdlib>
 #include <string>
+#include <string_view>
 #include <vector>
+
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <dwrite_2.h>
+#include <wrl/client.h>
 
 namespace {
 
@@ -177,7 +185,61 @@ void system_glyph() {
     check(metrics.units_per_em > 0 && metrics.ascent > 0, "the base face's metrics");
 }
 
+// The face lookup where the language's family is missing, with a font fallback that maps nothing, as
+// Wine's for the ranges it has no family for.
+void missing_faces() {
+    using Microsoft::WRL::ComPtr;
+    ComPtr<IDWriteFactory2> factory;
+    ComPtr<IDWriteFontFallbackBuilder> builder;
+    ComPtr<IDWriteFontFallback> nothing;
+    ComPtr<IDWriteFontCollection> fonts;
+    if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory2),
+                                   reinterpret_cast<IUnknown**>(factory.GetAddressOf()))) ||
+        FAILED(factory->CreateFontFallbackBuilder(&builder)) || FAILED(builder->CreateFontFallback(&nothing)) ||
+        FAILED(factory->GetSystemFontCollection(&fonts, FALSE)))
+        return check(false, "DirectWrite makes a fallback that maps nothing");
+    const auto installed = [&](const wchar_t* family) {
+        UINT32 index = 0;
+        BOOL exists = FALSE;
+        return SUCCEEDED(fonts->FindFamilyName(family, &index, &exists)) && exists;
+    };
+    constexpr std::array missing{L"No Such Family of Mei's", L"Nor This One"};
+    constexpr std::array second{L"No Such Family of Mei's", L"Arial"};
+    const FaceSource none{missing, nothing.Get()}, next{second, nothing.Get()};
+
+    check(!draw_system_glyph('A', CjkLanguage::japanese, 32, false, none), "no family and no fallback: no glyph");
+    check(std::string_view(system_glyph_failure()) == "no system font has it", "and the log can say why");
+    check(!system_fonts_draw(CjkLanguage::japanese, none), "Mei's fonts stay off where nothing is drawn");
+    const auto a = draw_system_glyph('A', CjkLanguage::japanese, 32, false, next);
+    check(a && a->face == "Arial" && a->box.width > 8, "the next family where the language's is missing");
+    const auto dots = draw_system_glyph(0x2026, CjkLanguage::japanese, 32, false, next);
+    check(dots && dots->face == "Arial" && dots->box.width > 8, "and its ellipsis, which Wine's fallback lacks");
+    check(!system_fonts_draw(CjkLanguage::japanese, next), "Latin alone is not enough for a Japanese translation");
+    check(system_glyph_failure()[0] != 0, "with a reason");
+    // The system's own fallback, the language's family missing.
+    check(draw_system_glyph('A', CjkLanguage::japanese, 32, false, FaceSource{missing}).has_value(),
+          "the system's fallback when no family is there");
+
+    for (const auto language : {CjkLanguage::simplified, CjkLanguage::traditional, CjkLanguage::japanese,
+                                CjkLanguage::korean}) {
+        const auto faces = language_faces(language);
+        check(std::wstring_view(faces.families.front()) == language_family(language), "the language's family first");
+        if (!installed(faces.families.front())) {
+            std::printf("SKIP: %ls is not installed\n", faces.families.front());
+            continue;
+        }
+        check(system_fonts_draw(language, faces), "the system's fonts draw the language");
+        // As on Proton for Traditional Chinese and Japanese: the language's own family missing.
+        const FaceSource others{faces.families.subspan(1), nothing.Get()};
+        if (installed(L"Microsoft YaHei"))
+            check(system_fonts_draw(language, others) || language == CjkLanguage::korean,
+                  "the others draw it without the language's family and without a fallback");
+    }
+}
+
 void mei_fonts() {
+    check(empty_page(4, 4) && empty_page(1, 1), "this version's page has nothing on it");
+    check(!empty_page(2048, 2048) && !empty_page(8, 4) && !empty_page(4, 8), "an earlier version's has its glyphs");
     check(byte_scalar(0x41) == 0x41 && byte_scalar(0x20) == 0x20 && byte_scalar(0xE9) == 0xE9, "Latin-1 as it is");
     check(byte_scalar(0x80) == 0x20AC && byte_scalar(0x99) == 0x2122 && byte_scalar(0x9F) == 0x178,
           "0x80-0x9F as Windows-1252");
@@ -213,6 +275,7 @@ int glyph_cells_tests() {
     metrics();
     languages();
     system_glyph();
+    missing_faces();
     mei_fonts();
     return g_failures;
 }

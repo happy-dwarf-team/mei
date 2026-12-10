@@ -30,6 +30,10 @@ enum class PageFormat : std::uint32_t {
 std::optional<PageFormat> page_format(std::uint32_t d3d_format) noexcept;  // of a file's page
 bool block_format(PageFormat format) noexcept;
 
+// Whether a page of one of Mei's fonts is this version's, which has nothing on it and is made whole. A
+// larger one holds the glyphs its .fnt lists (Mei 0.9.1's mei-fonts.zip, left in a mod).
+constexpr bool empty_page(std::uint32_t width, std::uint32_t height) noexcept { return width <= 4 && height <= 4; }
+
 // The rows a page of `height` rows gets below its file's pixels: max(256, height / 8) for a mod's
 // or Mei's page, 128 for one of the game's own, never past `max_height` (the device's
 // MaxTextureHeight) or 16,384 (a glyph's coordinates are signed 16-bit). A multiple of 4 (a

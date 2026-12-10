@@ -12,6 +12,7 @@
 #include "engine_string.hpp"
 #include "glyph_cells.hpp"
 #include "localisation.hpp"
+#include "system_fonts.hpp"
 
 namespace unicode_patch {
 namespace {
@@ -45,6 +46,20 @@ bool game_font(std::string_view path) {
     return std::filesystem::equivalent(utf8_path(root), g_game_dir, error) && !error;
 }
 
+// Mei's fonts have no glyphs but those drawn from the system's fonts, so where these draw nothing the
+// game keeps its own: without Chinese, Japanese or Korean text, but with the rest. Asked once, at the
+// first font Mei's would take the place of, when the translation's language is known.
+bool system_fonts_work() {
+    static const bool work = [] {
+        const auto language = translation_language();
+        if (system_fonts_draw(language, language_faces(language))) return true;
+        anvil::Host{}.warn("Mei's fonts stay off and the game keeps its own: Windows' fonts draw no {} text ({})",
+                           language_name(language), system_glyph_failure());
+        return false;
+    }();
+    return work;
+}
+
 // The font the game draws the names on the map with; another font of the map's size is some mod's
 // text in the interface, whose shader does not draw from Mei's map page (map_field.hpp).
 constexpr std::string_view kMapFont = "tahoma_60", kMapPage = "map";
@@ -76,10 +91,15 @@ void redirect(eu4unicode::EngineString* path, std::string_view font) {
         if (!localisation_counts().values) ++g_before_localisation;
         return;
     }
+    if (!system_fonts_work()) {
+        ++g_unavailable;
+        return;
+    }
     const std::string replacement = std::string(kMei) + std::string(atlas);
     if (!g_resolve((replacement + ".fnt").c_str())) {
         // The fonts come with Mei's mod; a plugin installed without it has none.
-        if (g_unavailable++ == 0) anvil::Host{}.warn("Mei's fonts are not in the game's files ({}); is Mei's mod enabled?", kMei);
+        if (g_unavailable++ == 0)
+            anvil::Host{}.warn("Mei's fonts are not in the game's files ({}); is Mei's mod enabled?", kMei);
         return;
     }
     g_assign(path, replacement.data(), replacement.size());
