@@ -131,6 +131,18 @@ NativeGlyph* allocate_glyph(void* const* table, std::string_view page, std::uint
     }
 }
 
+bool page_holds(void* const* table, std::uint32_t scalar) noexcept {
+    if (!table || !in_range(scalar)) return false;
+    try {
+        std::shared_lock lock(g_mutex);
+        const auto found = g_fonts.find(identity(table));
+        if (found == g_fonts.end()) return false;
+        return !found->second.reads || found->second.set->sealed.load(std::memory_order_acquire);
+    } catch (...) {
+        return false;
+    }
+}
+
 void bind_glyph_font(void* const* table) noexcept {
     if (!table || !table[0x41]) return;
     try {

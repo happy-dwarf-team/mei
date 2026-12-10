@@ -44,6 +44,7 @@ void sharing() {
     check(read_line(first, page, 0x4E2D, 10), "the first font of a page keeps its glyph");
     check(read_line(first, page, 0x56FD, 20), "and the next one");
     check(!read_line(first, page, 0x4E2D, 30), "a duplicate line goes to the game's duplicate path");
+    check(!page_holds(first.get(), 0x4E2D), "the font that reads the page has no line to pass over");
     check(find_glyph(first.get(), 0x4E2D) && find_glyph(first.get(), 0x4E2D)->x == 10,
           "the glyph is found while the font loads");
     first.store_a();
@@ -55,6 +56,11 @@ void sharing() {
 
     check(!read_line(second, page, 0x4E2D, 99), "a later font of the page skips its line");
     check(!read_line(second, page, 0x4E00, 99), "every line");
+    check(page_holds(second.get(), 0x4E2D) && page_holds(second.get(), 0x4E00), "without an error in the game's log");
+    check(!page_holds(second.get(), 0xD800) && !page_holds(second.get(), 0x110000),
+          "but a line that is no character is one");
+    check(!read_line(first, page, 0x4E00, 99) && page_holds(first.get(), 0x4E00),
+          "also when the first font reads it again");
     second.store_a();
     bind_glyph_font(second.get());
     seal_glyph_font(second.get());
@@ -93,6 +99,7 @@ void ranges() {
     check(!allocate_glyph(table.get(), page, 0x110000), "nothing past U+10FFFF");
     check(allocate_glyph(table.get(), page, 0x10FFFF) != nullptr, "U+10FFFF is kept");
     check(!find_glyph(nullptr, 0x4E2D), "no table, no glyph");
+    check(!page_holds(nullptr, 0x4E2D) && !page_holds(Table{}.get(), 0x4E2D), "nor a page");
     release_glyph_font(table.get());
 }
 

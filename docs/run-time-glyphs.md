@@ -85,7 +85,8 @@ At the pin (v0.1.16) and at its `main` of 8 December 2026 the original:
   blocks know the font, and `font+0x970` (the texture manager's index, written before the `.fnt` is read)
   gives the wrapper through `[[font+0x48]+0x480]+8 + index*0x48`.
 - The first font to read a page's `.fnt` fills its set; the fonts after it find the set complete and skip
-  the allocation of each glyph above U+00FF (the loader's `font_allocate` block takes its skip path).
+  each glyph above U+00FF (the loader's `font_allocate` block goes on to the next line, as after a stored
+  glyph; the loader's own skip path, `0x1595F01`, logs the line as an invalid character).
 - A sealed set is a sorted array of code points and a parallel array of records: about 20 bytes a glyph
   instead of about 90 (two heap blocks and a hash node). Glyphs added at run time (stage 1) go into a
   small map beside it, under the page's lock; a sealed set is read without one.

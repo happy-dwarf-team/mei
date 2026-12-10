@@ -58,10 +58,13 @@ public:
 // The record of `scalar` this font's own file already gave (a duplicate line), or null.
 // Null for a font that shares an earlier font's set: its file is not kept.
 NativeGlyph* loading_glyph(void* const* table, std::string_view page, std::uint32_t scalar) noexcept;
-// A record for the loader to fill, or null when the font shares an earlier font's set (the
-// loader skips the line), for a code point outside U+0100-U+10FFFF or a surrogate, or when
-// memory runs out.
+// A record for the loader to fill, or null when the font shares an earlier font's set
+// (page_holds: the loader goes on to the next line), for a code point outside U+0100-U+10FFFF
+// or a surrogate, or when memory runs out.
 NativeGlyph* allocate_glyph(void* const* table, std::string_view page, std::uint32_t scalar) noexcept;
+// After allocate_glyph gave null: the font's page was read before (by an earlier font, or by this
+// one), so its set already answers for `scalar`, and the line is no error.
+bool page_holds(void* const* table, std::uint32_t scalar) noexcept;
 // After the loader stored the font's 'A': the font is known by that glyph from now on.
 void bind_glyph_font(void* const* table) noexcept;
 // After the font's load: its set, if it filled one, becomes sorted and read-only.
