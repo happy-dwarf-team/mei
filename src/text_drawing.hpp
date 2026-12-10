@@ -33,7 +33,7 @@ namespace unicode_patch {
 std::uint32_t glyph_index(std::uint32_t scalar) noexcept;
 
 // The plain ASCII letter of a Latin letter with a mark (U+0100-024F, as `ł` -> `l`) and of
-// the Windows-1252 letters and accents that Mei's atlases leave out (Š, š, Ž, ž, Ÿ, ˆ, ˜);
+// the Windows-1252 letters and accents that a font may leave out (Š, š, Ž, ž, Ÿ, ˆ, ˜);
 // 0 for any other character. The game's own conversion to Windows-1252 writes `ł` as `l`:
 // with the localisation kept in UTF-8, a font without the glyph draws the plain letter.
 std::uint32_t plain_letter(std::uint32_t scalar) noexcept;

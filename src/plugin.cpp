@@ -235,8 +235,9 @@ struct UnicodePatch : anvil::Plugin {
         const unicode_patch::SettingState state{cfg::utf8_localization.get(), cfg::search.get(),
                                                 cfg::utf8_scripts.get(),      cfg::bundled_fonts.get(),
                                                 cfg::cjk_dates.get(),         cfg::utf8_save_names.get(),
-                                                cfg::system_glyphs.get()};
+                                                cfg::system_glyphs.get(),     cfg::mod_fonts.get()};
         if (const auto note = unicode_patch::skipped_settings_note(state); !note.empty()) host.info("{}", note);
+        if (const auto note = unicode_patch::fonts_note(state); !note.empty()) host.info("{}", note);
         if (const auto note = unicode_patch::search_off_note(state); !note.empty()) host.warn("{}", note);
     }
 
@@ -254,9 +255,9 @@ struct UnicodePatch : anvil::Plugin {
                             unicode_patch::load_map_blocks(host, text_blocks);
         // Fonts keep their glyphs above U+00FF, which the text blocks draw.
         auto loader = unicode_patch::load_font_loader(host, text_blocks, cfg::bundled_fonts.get(),
-                                                      cfg::system_glyphs.get());
-        // Font textures above 16 MiB load, as in the original: Mei's atlases and an
-        // EU4DLL translation pack's fonts are larger.
+                                                      cfg::system_glyphs.get(), cfg::mod_fonts.get());
+        // Font textures above 16 MiB load, as in the original: an EU4DLL translation
+        // pack's fonts are larger.
         text_blocks.push_back(host.patch(sym::texture_file_limit, {0x00, 0x00, 0x00, 0x04}));
         ++loader;
         host.subscribe("anvil-game.ready", [] {

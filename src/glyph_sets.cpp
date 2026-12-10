@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <array>
+#include <bitset>
 #include <memory>
 #include <mutex>
 #include <shared_mutex>
@@ -30,6 +31,9 @@ struct Set {
     std::atomic<bool> has_added{false};
     std::unordered_map<std::uint32_t, NativeGlyph> added;
     std::unordered_set<std::uint32_t> refused;
+    // Stage 2: the 256 glyphs of a page without its own, under `mutex`.
+    std::array<std::optional<NativeGlyph>, 256> bytes;
+    std::bitset<256> bytes_asked;
 
     std::size_t size() noexcept {
         if (sealed.load(std::memory_order_acquire)) return records.size();
@@ -255,6 +259,28 @@ const NativeGlyph* draw_glyph(void* const* table, std::uint32_t scalar) noexcept
     }
 }
 
+std::optional<NativeGlyph> byte_glyph(void* const* table, std::uint32_t id, std::uint32_t scalar) noexcept {
+    if (!table || id > 0xFF || !scalar) return std::nullopt;
+    try {
+        std::shared_ptr<Set> set;
+        {
+            std::shared_lock lock(g_mutex);
+            const auto found = g_fonts.find(identity(table));
+            if (found == g_fonts.end()) return std::nullopt;
+            set = found->second.set;
+        }
+        std::lock_guard set_lock(set->mutex);
+        if (!set->bytes_asked[id]) {
+            set->bytes_asked[id] = true;
+            NativeGlyph record{};
+            if (set->source && set->source->draw_byte(scalar, record)) set->bytes[id] = record;
+        }
+        return set->bytes[id];
+    } catch (...) {
+        return std::nullopt;
+    }
+}
+
 GlyphSetUsage glyph_set_usage() noexcept {
     try {
         std::shared_lock lock(g_mutex);
@@ -271,6 +297,7 @@ GlyphSetUsage glyph_set_usage() noexcept {
                 std::lock_guard set_lock(set->mutex);
                 usage.drawn += set->added.size();
                 usage.refused += set->refused.size();
+                for (const auto& byte : set->bytes) usage.byte_glyphs += byte.has_value();
             }
         return usage;
     } catch (...) {

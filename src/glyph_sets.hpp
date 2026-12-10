@@ -4,7 +4,7 @@
 //
 // Fonts that load the same page (the same paths at font+0xE0 and font+0x100) read the same
 // .fnt: the Simplified Chinese translation mod (2976470733) loads 6 files of about 21,500
-// glyphs into 46 fonts, and Mei's atlases 5 into 47. The first font to read a page's file
+// glyphs into 46 fonts, and Mei's fonts 5 into 47. The first font to read a page's file
 // fills its set; the fonts after it share the set and skip their own copies. A set is
 // sealed when its font has loaded: then a sorted array of code points and one of 16-byte
 // records, read without a lock.
@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string_view>
 
 namespace unicode_patch {
@@ -32,6 +33,7 @@ struct GlyphSetUsage {
     std::size_t bytes = 0;    // their code points and records
     std::size_t drawn = 0;    // glyphs a source drew at run time (stage 1)
     std::size_t refused = 0;  // characters a source could not draw
+    std::size_t byte_glyphs = 0;  // of the 256 of fonts without glyphs (stage 2), drawn
 };
 
 // The page's own glyphs, for a source that fits a new glyph to them.
@@ -50,6 +52,12 @@ public:
     // Draws `scalar` onto the page and fills `record`; false when no face has it or the page is
     // full. Called once per character and page, under the page's lock.
     virtual bool draw(std::uint32_t scalar, const GlyphLookup& own, NativeGlyph& record) noexcept = 0;
+    // Stage 2: one of the font's 256 glyphs (Latin-1 and Windows-1252) on a page with none of its
+    // own (Mei's fonts); false on any other page. Called once per byte and page, under its lock.
+    virtual bool draw_byte(std::uint32_t scalar, NativeGlyph& record) noexcept {
+        (void)scalar, (void)record;
+        return false;
+    }
 };
 
 // While the loader reads a font's file. `table` is font+0x120 and `page` the font's
@@ -82,6 +90,10 @@ void attach_glyph_source(void* const* table, std::string_view page, std::shared_
 // After find_glyph found nothing: the glyph the page's source draws, or null (no source, or the
 // source could not draw it; it is not asked again).
 const NativeGlyph* draw_glyph(void* const* table, std::uint32_t scalar) noexcept;
+
+// Stage 2, after the font's load, before its 'A' is stored: the glyph of byte `id` that draws
+// `scalar`, as the page's source draws it (once per page), or nothing.
+std::optional<NativeGlyph> byte_glyph(void* const* table, std::uint32_t id, std::uint32_t scalar) noexcept;
 
 GlyphSetUsage glyph_set_usage() noexcept;
 

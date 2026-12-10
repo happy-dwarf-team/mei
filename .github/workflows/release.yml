@@ -3,7 +3,7 @@ name: release
 # release-please keeps a "chore: release x.y.z" pull request up to date from the
 # Conventional Commits on main (version.txt, plugin.toml, workshop/descriptor.mod,
 # CHANGELOG.md). Merging it tags vX.Y.Z and creates a DRAFT GitHub release; the jobs
-# below then build that commit, attach the plugin package and the font atlases to the
+# below then build that commit, attach the plugin package and Mei's fonts to the
 # draft and publish it, so the release is never public without its files. Publishing
 # makes the release public and starts website.yml and workshop-publish.yml (which
 # waits for the steam-workshop environment's approval).

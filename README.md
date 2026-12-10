@@ -15,10 +15,11 @@ Paradox Interactive.
 - **Your word order:** dates such as `1444年11月11日` or `1444년 11월 11일`, battles such as
   `瓦尔纳战役`, and save names such as `奥斯曼1444_11_11.eu4` instead of `aaa1444_11_11.eu4`.
 - **Lines wrap** where Unicode's rules allow, and map labels read right.
-- **Fonts:** a translation mod's fonts stay; where the game would use its own, Mei's fonts
-  from Source Han Sans (about 13,000 characters) fill in. Without a Chinese, Japanese or Korean
-  translation the game keeps its own fonts, so English, French, German and Spanish look as
-  without Mei.
+- **Fonts:** a translation mod's fonts stay; where the game would use its own, Mei draws its
+  fonts from the Windows fonts while the game runs, in the shapes of the translation's language
+  (Simplified or Traditional Chinese, Japanese, Korean). A character no font has is drawn the
+  same way. Without a Chinese, Japanese or Korean translation the game keeps its own fonts, so
+  English, French, German and Spanish look as without Mei.
 - **Search and typing:** the province finder, the diplomacy list, the ledger's country filter
   and the message settings search match characters, pinyin and initials, and finished IME text
   reaches text fields.

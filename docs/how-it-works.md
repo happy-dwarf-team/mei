@@ -40,8 +40,9 @@ that needs the author's agreement.
 | [Colour stripping](#how-colour-markers-are-stripped) | with `utf8_localization` | 1 hook |
 | [Unit names and idea labels](#how-short-names-are-cut) | with `utf8_localization` | 2 hooks |
 | [Font loader](#how-cjk-fonts-load) | with `utf8_localization` | the U+10FFFF limit, the 64 MiB texture limit, 3 blocks, 2 hooks, the glyph sets |
-| [Mei's fonts](#how-cjk-fonts-load) | `bundled_fonts`, with `utf8_localization` | the font loader's entry, 5 atlases (`tools/meifonts.cpp`, `tools/build-fonts.ps1`) |
+| [Mei's fonts](#how-cjk-fonts-load) | `bundled_fonts`, with `utf8_localization` and `system_glyphs` | the font loader's entry, 5 fonts without glyphs (`tools/mei-seed-fonts.py`) drawn at run time |
 | [Missing characters from system fonts](#how-a-missing-character-is-drawn) | `system_glyphs`, with `utf8_localization` | 2 imports of `d3dx9_43.dll` while a font loads |
+| [Translation mods' fonts from system fonts](#how-cjk-fonts-load) | `mod_fonts` (off), with `bundled_fonts` | as Mei's fonts |
 | [Map labels](#how-map-labels-are-drawn) | with `utf8_localization` | 16 blocks; the game's two ASCII case functions replaced whole (2 hooks) |
 | [Map name size](#how-map-labels-are-drawn) | `map_name_size` other than 100 | 2 blocks |
 | [Text input](#how-typed-text-reaches-a-field) | `utf8_input` | 5 blocks, 17 hooks, the IME patch |
@@ -207,22 +208,27 @@ The game's font loader drops every glyph above U+00FF (`font_codepoint_limit`), 
   page instead of once per font (`src/glyph_sets.cpp`): the fonts that load the same page (the same
   paths at `font+0xE0` and `font+0x100`) read the same `.fnt`, so the first fills the page's set and
   the others skip their copies. The Simplified Chinese mod loads 6 files into 46 fonts, and Mei's
-  atlases 5 into 47. Once its font has loaded (`load_font_atlas`) a set is a sorted array, 20 bytes
+  fonts 5 into 47. Once its font has loaded (`load_font_atlas`) a set is a sorted array, 20 bytes
   a glyph; `destroy_font_table` releases a font, and the set goes with the page's last font;
-- the texture file limit goes from 16 to 64 MiB (`texture_file_limit`): EU4DLL translation packs and
-  Mei's fonts have larger textures.
+- the texture file limit goes from 16 to 64 MiB (`texture_file_limit`): EU4DLL translation packs
+  have larger textures.
 
 So a font that holds Chinese, Japanese or Korean glyphs on its one texture page draws them with the
 game's own renderer.
 
 Which font is used:
 
-- A font that a mod supplies is never replaced, also without CJK glyphs: Korean packs that need no
-  DLL draw Hangul from pairs of Latin-1 glyphs of their own fonts.
-- Where the game would load one of its own fonts, Mei's mod has an atlas of the same size from
-  Source Han Sans (about 13,000 characters; [`fonts/README.md`](../fonts/README.md)). The hook on the
-  font loader's entry (`load_font_atlas`, `src/fonts.cpp`) puts its path in place, as the original
-  does with its own atlases (`bundled_fonts`).
+- A font that a mod supplies is not replaced, also without CJK glyphs: Korean packs that need no
+  DLL draw Hangul from pairs of Latin-1 glyphs of their own fonts. With `mod_fonts` (off by default)
+  a translation mod's fonts are replaced too, by the Mei font their name points to (a game font's
+  name, else the last number in it: `zh-hans-18` takes `ui-18`, `*map*` the map font), and only with
+  a CJK translation, so such a Korean pack keeps its fonts.
+- Where the game would load one of its own fonts, Mei's mod has a font of the same size
+  ([`fonts/README.md`](../fonts/README.md)). The hook on the font loader's entry (`load_font_atlas`,
+  `src/fonts.cpp`) puts its path in place, as the original does with its own atlases
+  (`bundled_fonts`). Mei's fonts have no glyphs: their pages are drawn while the game runs
+  ([below](#how-a-missing-character-is-drawn)), so without `system_glyphs` the game keeps its fonts
+  and the log says so.
 - Only with a Chinese, Japanese or Korean translation: the localisation import counts the values it
   stores with Han, kana, bopomofo or Hangul (escaped ones after decoding), and from 100 of them
   (`cjk_translation`, `src/localisation.hpp`) the game's fonts give way. The game itself has none
@@ -261,6 +267,22 @@ text routine asks for it (`system_glyphs`, [run-time-glyphs.md](run-time-glyphs.
   and a character no installed face has, or that finds the strip full, stays `?`. The log line at
   the main menu counts the pages, the glyphs drawn and refused, and the time spent drawing.
 
+Mei's own fonts are drawn the same way, whole ([run-time-glyphs.md](run-time-glyphs.md) stage 2):
+
+- Their files are a `.fnt` with the line height and base and no glyphs, and a 4×4 DXT5 page.
+  `D3DXCreateTexture` makes the page 2048×2048 (the map's 4096×4096 with 4 levels, the least a cell
+  aligned to 32 keeps whole blocks in), and `D3DXLoadSurfaceFromMemory` clears every level of it.
+  The game creates its device with `Direct3DCreate9Ex`, so the page, in the default pool, keeps
+  what is drawn on it across a device reset.
+- Once the font has loaded and its set is sealed, its 256 glyphs (Latin-1, Windows-1252 at
+  0x80–0x9F) are drawn and stored in its table in records of the game's own allocator, as the
+  loader stores a file's, so the game frees them with the font; the font is then known by its 'A'.
+  The fonts that share the page take the same records, drawn once.
+- Every glyph is drawn at the font's size (the em is its line height, as Mei's atlases were), on
+  the baseline of its base, in white; the map page's in black, as the map shader takes the page's
+  colour. A character the page has no room for stays `?`, and the log line counts Mei's pages, the
+  bytes of their level 0 and their glyphs drawn.
+
 ## How map labels are drawn
 
 Country names on the map come from the localisation and go through their own routines. 15 of the
@@ -290,7 +312,7 @@ territory and rounded the scale to one of its steps, and `map_straight_scale_blo
 drawn larger and softer, and a name may run past its territory.
 
 The original's whole-label shaping, atlas page tags and kerning above U+00FF are not in Mei. Mei's
-map atlas (for Mapfont and tahoma_60) is black, as the map shader takes the atlas colour.
+map font (for Mapfont and tahoma_60) is black, as the map shader takes the page's colour.
 
 ## How typed text reaches a field
 

@@ -1,7 +1,9 @@
 #include "glyph_cells.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <utility>
 
 namespace unicode_patch {
 
@@ -296,6 +298,48 @@ std::span<const std::uint32_t> reference_scalars() noexcept {
     // 中 国 國 的 あ 한 가
     static constexpr std::uint32_t scalars[] = {0x4E2D, 0x56FD, 0x570B, 0x7684, 0x3042, 0xD55C, 0xAC00};
     return scalars;
+}
+
+std::uint32_t byte_scalar(std::uint32_t id) noexcept {
+    // Windows-1252 at 0x80-0x9F (0 where the code page has no character).
+    static constexpr std::array<std::uint32_t, 32> cp1252 = {
+        0x20AC, 0,      0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160,
+        0x2039, 0x0152, 0,      0x017D, 0,      0,      0x2018, 0x2019, 0x201C, 0x201D, 0x2022,
+        0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0,      0x017E, 0x0178};
+    if (id < 0x20 || id == 0x7F || id > 0xFF) return 0;
+    if (id >= 0x80 && id <= 0x9F) return cp1252[id - 0x80];
+    return id;
+}
+
+std::string_view mei_font_for(std::string_view name, bool mod) noexcept {
+    // The game's fonts and Mei's font of each, as the original maps them (upstream
+    // src/font_assets.cpp player_font_path).
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 24> game = {{
+        {"Arial12", "ui-14"},  {"Arial12_bold", "ui-14"},     {"garamond_12", "ui-14"},   {"garamond_14", "ui-14"},
+        {"garamond_14_bold", "ui-14"}, {"garamond_16", "ui-16"}, {"garamond_16_bold", "ui-16"}, {"garamond_24", "ui-24"},
+        {"Mapfont", "map"},    {"standard", "ui-14"},         {"standard_18", "ui-14"},   {"standard_22", "ui-14"},
+        {"tahoma_20_bold", "ui-14"}, {"tahoma_60", "map"},    {"vic_18", "ui-16"},        {"vic_18_grey", "ui-16"},
+        {"vic_18s", "ui-16"},  {"vic_22", "ui-18"},           {"vic_22_bl", "ui-18"},     {"vic_22s", "ui-18"},
+        {"vic_29", "ui-24"},   {"vic_29s", "ui-24"},          {"vic_36", "ui-24"},        {"vic_36s", "ui-24"},
+    }};
+    for (const auto& [font, mei] : game)
+        if (name == font) return mei;
+    if (!mod) return {};
+    const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
+    for (std::size_t i = 0; i + 3 <= name.size(); ++i)
+        if (lower(name[i]) == 'm' && lower(name[i + 1]) == 'a' && lower(name[i + 2]) == 'p') return "map";
+    // The last number in the name.
+    auto end = name.size();
+    while (end > 0 && (name[end - 1] < '0' || name[end - 1] > '9')) --end;
+    if (end == 0) return {};
+    std::uint32_t size = 0, scale = 1;
+    for (auto i = end; i > 0 && name[i - 1] >= '0' && name[i - 1] <= '9' && scale <= 1000; --i, scale *= 10)
+        size += static_cast<std::uint32_t>(name[i - 1] - '0') * scale;
+    if (size > 40) return "map";
+    if (size <= 14) return "ui-14";
+    if (size <= 16) return "ui-16";
+    if (size <= 20) return "ui-18";
+    return "ui-24";
 }
 
 }  // namespace unicode_patch

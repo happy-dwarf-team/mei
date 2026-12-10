@@ -175,6 +175,50 @@ void drawing() {
     release_glyph_font(plain.get());
 }
 
+// A page without glyphs of its own (one of Mei's fonts): draws a byte's glyph at x = its scalar's
+// low byte, except U+0041.
+struct ByteSource final : GlyphSource {
+    int calls = 0;
+    bool draw(std::uint32_t, const GlyphLookup&, NativeGlyph&) noexcept override { return false; }
+    bool draw_byte(std::uint32_t scalar, NativeGlyph& record) noexcept override {
+        ++calls;
+        if (scalar == 0x41) return false;
+        record = {};
+        record.x = static_cast<std::int16_t>(scalar & 0xFF);
+        return true;
+    }
+};
+
+void bytes() {
+    Table first, second;
+    const std::string_view page = "gfx/fonts/mei/ui-14\n";
+    auto source = std::make_shared<ByteSource>();
+    check(!byte_glyph(first.get(), 0x42, 0x42), "no font yet: no byte glyph");
+    attach_glyph_source(first.get(), page, source);
+    seal_glyph_font(first.get());
+    const auto b = byte_glyph(first.get(), 0x42, 0x42);
+    check(b && b->x == 0x42 && source->calls == 1, "a byte's glyph from the page's source");
+    check(byte_glyph(first.get(), 0x42, 0x42) && source->calls == 1, "drawn once");
+    const auto euro = byte_glyph(first.get(), 0x80, 0x20AC);
+    check(euro && euro->x == 0xAC, "a byte draws the character it stands for");
+    check(!byte_glyph(first.get(), 0x41, 0x41) && !byte_glyph(first.get(), 0x41, 0x41) && source->calls == 3,
+          "a byte the source cannot draw is asked once");
+    check(!byte_glyph(first.get(), 0x43, 0) && source->calls == 3, "no character: not asked");
+
+    attach_glyph_source(second.get(), page, std::make_shared<ByteSource>());
+    seal_glyph_font(second.get());
+    check(byte_glyph(second.get(), 0x42, 0x42) && source->calls == 3, "a later font of the page shares them");
+    check(glyph_set_usage().byte_glyphs == 2, "two byte glyphs drawn on the page");
+
+    Table other;
+    attach_glyph_source(other.get(), "other\n", std::make_shared<FakeSource>());
+    seal_glyph_font(other.get());
+    check(!byte_glyph(other.get(), 0x42, 0x42), "a page with its own glyphs draws no bytes");
+    release_glyph_font(first.get());
+    release_glyph_font(second.get());
+    release_glyph_font(other.get());
+}
+
 }  // namespace
 
 int glyph_sets_tests() {
@@ -182,5 +226,6 @@ int glyph_sets_tests() {
     ranges();
     many();
     drawing();
+    bytes();
     return g_failures;
 }

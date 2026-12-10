@@ -31,11 +31,12 @@ restart = true
 
 [setting.bundled_fonts]
 type = "bool"
-# Needs utf8_localization, which loads the fonts' glyphs above U+00FF. Only with a
-# CJK translation (src/localisation.hpp, cjk_translation).
+# Needs utf8_localization, which loads the fonts' glyphs above U+00FF, and system_glyphs,
+# which draws them (docs/run-time-glyphs.md, stage 2). Only with a CJK translation
+# (src/localisation.hpp, cjk_translation).
 default = true
 label = "Mei's fonts"
-description = "With a Chinese, Japanese or Korean translation, where the game would use one of its own fonts, which have no such letters, it uses Mei's (Source Han Sans) instead. Without one the game keeps its own fonts. Fonts that a translation mod brings stay."
+description = "With a Chinese, Japanese or Korean translation, where the game would use one of its own fonts, which have no such letters, Mei draws its own from Windows fonts instead, in the shapes of the translation's language. Without one the game keeps its own fonts. Fonts that a translation mod brings stay. Needs Missing characters from system fonts."
 restart = true
 
 [setting.map_name_size]
@@ -56,6 +57,16 @@ type = "bool"
 default = true
 label = "Missing characters from system fonts"
 description = "A character that no font of the game or of a translation mod has, such as a rare name or a Chinese save name in the English game, is drawn from a Windows font in the shapes of the translation's language instead of showing as ?. The fonts' own characters stay as they are."
+restart = true
+
+[setting.mod_fonts]
+type = "bool"
+# Off by the maintainer's decision of 9 December 2026 (docs/run-time-glyphs.md, decision 1).
+# Needs bundled_fonts and system_glyphs; only with a CJK translation, so a Korean pack that
+# draws Hangul from pairs of Latin-1 glyphs keeps its fonts.
+default = false
+label = "Translation mods' fonts from system fonts"
+description = "Mei also draws the fonts a translation mod brings, as it draws its own: in the shapes of the translation's language and with every character a Windows font has, instead of the mod's look. Needs Mei's fonts."
 restart = true
 
 [setting.utf8_input]

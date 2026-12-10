@@ -2,7 +2,7 @@
 
 For maintainers. The mod is the `workshop/` folder ([`workshop.toml`](../workshop.toml)):
 `descriptor.mod`, `thumbnail.png`, `anvil/mei/` (the plugin folder of a release) and
-`gfx/fonts/mei/` (the font atlases of a release, [fonts/README.md](../fonts/README.md)),
+`gfx/fonts/mei/` (the fonts of a release, [fonts/README.md](../fonts/README.md)),
 neither of the last two in Git. The descriptions are
 [`workshop/description.md`](../workshop/description.md) (English),
 `description.schinese.md` and `description.tchinese.md`, with the Chinese titles in
