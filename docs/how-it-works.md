@@ -279,9 +279,22 @@ Mei's own fonts are drawn the same way, whole ([run-time-glyphs.md](run-time-gly
   loader stores a file's, so the game frees them with the font; the font is then known by its 'A'.
   The fonts that share the page take the same records, drawn once.
 - Every glyph is drawn at the font's size (the em is its line height, as Mei's atlases were), on
-  the baseline of its base, in white; the map page's in black, as the map shader takes the page's
-  colour. A character the page has no room for stays `?`, and the log line counts Mei's pages, the
+  the baseline of its base, in white. A character the page has no room for stays `?`, and the log line counts Mei's pages, the
   bytes of their level 0 and their glyphs drawn.
+
+The map names' page holds distance fields instead of glyphs ([run-time-glyphs.md](run-time-glyphs.md)
+stage 4, as EU4 Harmony 1.3.2 does it; `src/map_field.hpp`, `src/map_shader.hpp`), so the names stay sharp at
+any zoom, where a magnified bitmap is soft:
+
+- A texel's alpha is its distance from the ink's edge, half on it and 8 texels from it at 0 and 1. The page is
+  `D3DFMT_A8`, as large as DXT5; a device that refuses it gets DXT5.
+- As the page is made, Mei reads `gfx/FX/mapname.shader`, replaces its one read of the page with a function that
+  draws the ink and the outline around it from the distance, and mounts the result from memory through PhysFS,
+  whose functions `eu4.exe` exports, before every other source. The game reads it later, when it sets up the map,
+  and its shader cache is keyed on the whole source, so the cached original stays and is never taken for it.
+- A shader without exactly that one read (a mod's own) is left as it is, and the page holds plain black glyphs.
+- Only the game's map font, `tahoma_60`, takes this page: no other text draws with that shader. With `mod_fonts`
+  another large font of a mod stays the mod's own. The log line says whether map names come from fields.
 
 Above UI scale 1 the game stretches a font's page with a linear filter, so its text is soft. Mei's
 interface fonts are drawn denser instead ([run-time-glyphs.md](run-time-glyphs.md) stage 3, as EU4
@@ -328,11 +341,12 @@ direction (1, 0), so it stands upright; longer names keep their curve.
 localisation import. Two blocks of Mei's own multiply the scale the game passes to the mesh builder:
 `map_curved_scale_block` `0xFD6A6A` in `0xFD5B70`, after the game fitted a country label to its
 territory and rounded the scale to one of its steps, and `map_straight_scale_block` `0xFD7457` in
-`0xFD7200`. At 100 neither is installed. The mesh grows, not the font: a bitmap glyph above 100 is
+`0xFD7200`. At 100 neither is installed. The mesh grows, not the font: a mod's bitmap glyph above 100 is
 drawn larger and softer, and a name may run past its territory.
 
 The original's whole-label shaping, atlas page tags and kerning above U+00FF are not in Mei. Mei's
-map font (for Mapfont and tahoma_60) is black, as the map shader takes the page's colour.
+map font (for Mapfont and tahoma_60) holds distance fields, which the map names' shader draws as black
+ink with an outline ([above](#how-a-missing-character-is-drawn)).
 
 ## How typed text reaches a field
 
@@ -511,9 +525,9 @@ In the original's order, from the lab's analysis:
 
 1. **Glyphs drawn while the game runs**: a missing character is drawn from a system font (stage 1),
    Mei's fonts are drawn from the system's in the translation's shapes (stage 2) and stay sharp
-   above UI scale 1 (stage 3, above); map names as distance fields are not done yet. [run-time-glyphs.md](run-time-glyphs.md) is the
-   design and its stages; it takes the original's way of keeping a mod's fonts, but not its D3D9
-   hooks and supplemental pages.
+   above UI scale 1 (stage 3), and map names are drawn from distance fields (stage 4, above).
+   [run-time-glyphs.md](run-time-glyphs.md) is the design and its stages; it takes the original's way
+   of keeping a mod's fonts, but not its D3D9 hooks and supplemental pages.
 2. **The IME**: the composition display and how it works with Anvil's overlay, which also takes text
    input; then a test with a real IME (Microsoft Pinyin, Microsoft IME for Japanese and Korean).
    After this the typed query is always UTF-8, and the Windows-1252 conversion of

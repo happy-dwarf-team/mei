@@ -92,6 +92,9 @@ void alpha_block_dxt5(const std::array<std::uint8_t, 16>& alpha, std::uint8_t* o
         }
     for (int i = 0; i < 6; ++i) out[2 + i] = static_cast<std::uint8_t>(bits >> (8 * i));
 }
+// A pixel's bytes in a format without blocks; its alpha is the last.
+std::size_t pixel_bytes(PageFormat format) noexcept { return format == PageFormat::a8 ? 1 : 4; }
+
 std::uint8_t block_alpha(PageFormat format, const std::uint8_t* block, std::uint32_t pixel) noexcept {
     if (format == PageFormat::dxt3) return static_cast<std::uint8_t>(((block[pixel / 2] >> (4 * (pixel & 1))) & 15) * 17);
     std::uint64_t bits = 0;
@@ -111,7 +114,7 @@ std::optional<PageFormat> page_format(std::uint32_t d3d_format) noexcept {
         return std::nullopt;
     }
 }
-bool block_format(PageFormat format) noexcept { return format != PageFormat::argb; }
+bool block_format(PageFormat format) noexcept { return format == PageFormat::dxt3 || format == PageFormat::dxt5; }
 
 std::uint32_t strip_rows(std::uint32_t height, bool game_page, bool mips, std::uint32_t max_height) noexcept {
     const std::uint32_t align = mips ? 64 : 4;
@@ -185,7 +188,7 @@ void apply_tone(Coverage& coverage, const std::array<std::uint8_t, 256>& tone) n
 }
 
 std::size_t cell_pitch(PageFormat format, std::uint32_t width) noexcept {
-    return block_format(format) ? static_cast<std::size_t>((width + 3) / 4) * 16 : static_cast<std::size_t>(width) * 4;
+    return block_format(format) ? static_cast<std::size_t>((width + 3) / 4) * 16 : width * pixel_bytes(format);
 }
 std::size_t cell_rows(PageFormat format, std::uint32_t height) noexcept {
     return block_format(format) ? (height + 3) / 4 : height;
@@ -196,6 +199,10 @@ void encode_cell(PageFormat format, const Coverage& coverage, std::uint32_t ink,
     if (!block_format(format)) {
         for (std::uint32_t y = 0; y < coverage.height; ++y) {
             auto* row = out + y * pitch;
+            if (format == PageFormat::a8) {
+                for (std::uint32_t x = 0; x < coverage.width; ++x) row[x] = coverage.at(x, y);
+                continue;
+            }
             for (std::uint32_t x = 0; x < coverage.width; ++x) {
                 row[4 * x + 0] = static_cast<std::uint8_t>(ink);
                 row[4 * x + 1] = static_cast<std::uint8_t>(ink >> 8);
@@ -227,7 +234,7 @@ Coverage decode_alpha(PageFormat format, const std::uint8_t* data, std::size_t p
             if (block_format(format))
                 a = block_alpha(format, data + (y / 4) * pitch + (x / 4) * 16, (y % 4) * 4 + x % 4);
             else
-                a = data[y * pitch + 4 * x + 3];
+                a = data[y * pitch + pixel_bytes(format) * (x + 1) - 1];
             coverage.alpha[static_cast<std::size_t>(y) * width + x] = a;
         }
     return coverage;
@@ -235,6 +242,7 @@ Coverage decode_alpha(PageFormat format, const std::uint8_t* data, std::size_t p
 
 std::uint32_t decode_color(PageFormat format, const std::uint8_t* data, std::size_t pitch, std::uint32_t x,
                            std::uint32_t y) noexcept {
+    if (format == PageFormat::a8) return 0;
     if (!block_format(format)) {
         const auto* p = data + y * pitch + 4 * x;
         return p[2] << 16 | p[1] << 8 | p[0];
@@ -256,7 +264,7 @@ std::uint32_t ink_of(PageFormat format, const std::uint8_t* data, std::size_t pi
             if (block_format(format))
                 a = block_alpha(format, data + (y / 4) * pitch + (x / 4) * 16, (y % 4) * 4 + x % 4);
             else
-                a = data[y * pitch + 4 * x + 3];
+                a = data[y * pitch + pixel_bytes(format) * (x + 1) - 1];
             if (a < 192) continue;
             const auto c = decode_color(format, data, pitch, x, y);
             r += (c >> 16) & 0xFF, g += (c >> 8) & 0xFF, b += c & 0xFF, ++n;

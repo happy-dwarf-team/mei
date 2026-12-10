@@ -23,10 +23,11 @@ using eu4unicode::NativeGlyph;
 // The page formats a glyph can be written in (D3DFORMAT values).
 enum class PageFormat : std::uint32_t {
     argb = 21,          // D3DFMT_A8R8G8B8
+    a8 = 28,            // D3DFMT_A8: only Mei's map page with distance fields (stage 4)
     dxt3 = 0x33545844,  // 'DXT3'
     dxt5 = 0x35545844,  // 'DXT5'
 };
-std::optional<PageFormat> page_format(std::uint32_t d3d_format) noexcept;
+std::optional<PageFormat> page_format(std::uint32_t d3d_format) noexcept;  // of a file's page
 bool block_format(PageFormat format) noexcept;
 
 // The rows a page of `height` rows gets below its file's pixels: max(256, height / 8) for a mod's
@@ -82,7 +83,7 @@ std::size_t cell_pitch(PageFormat format, std::uint32_t width) noexcept;
 std::size_t cell_rows(PageFormat format, std::uint32_t height) noexcept;
 void encode_cell(PageFormat format, const Coverage& coverage, std::uint32_t ink, std::uint8_t* out,
                  std::size_t pitch) noexcept;
-// The alpha of a cell encode_cell wrote (for the tests) and its colour at (x, y).
+// The alpha of a cell encode_cell wrote (for the tests) and its colour at (x, y); a8 has none (0).
 Coverage decode_alpha(PageFormat format, const std::uint8_t* data, std::size_t pitch, std::uint32_t width,
                       std::uint32_t height);
 std::uint32_t decode_color(PageFormat format, const std::uint8_t* data, std::size_t pitch, std::uint32_t x,
