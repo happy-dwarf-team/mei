@@ -101,5 +101,6 @@ service for plugin authors, [docs/testing.md](docs/testing.md) every test, and
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE), with VulonLok's notice for EU4 Unicode Patch. The build also
+MIT, see [LICENSE](LICENSE), with VulonLok's notice for EU4 Unicode Patch and Kisin Wen's for EU4
+Harmony. The build also
 includes utfcpp (BSL-1.0) and phrase-pinyin-data (MIT) through `upstream/`.
