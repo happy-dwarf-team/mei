@@ -383,6 +383,7 @@ void list_measure(Cpu& c) noexcept {
     test_flags(c, c.r12);
 }
 
+anvil::Host* g_diag_host = nullptr;  // DIAG
 // 0x159F510 splits a text into lines, breaking one at its last space (R14D and R15D, the width
 // since it in XMM8) or, without one, at the glyph that does not fit: a Latin name in Chinese
 // text was cut in two. A line may also break before a glyph where Unicode's rules allow it (EU4
@@ -412,6 +413,9 @@ void list_wrap_start(Cpu& c) noexcept {
     const auto value = engine_text(c.rdi);
     const auto offset = static_cast<std::uint32_t>(c.r15);
     c.r12 = low(c.r15 + (offset < value.size() && value[offset] == ' ' ? 1 : 0));
+    static int logged = 0;  // DIAG
+    if (g_diag_host && offset < value.size() && logged++ < 20)
+        g_diag_host->info("DIAG list wrap at {} of {}: {}", offset, value.size(), std::string(value.substr(0, 60)));
     at<std::uint32_t>(c.rbp + 0x128) = static_cast<std::uint32_t>(c.r12);
 }
 
@@ -1040,6 +1044,7 @@ std::size_t load_text_blocks(anvil::Host& host, std::vector<anvil::Change>& chan
     replace(sym::split_format_block, split_format);
     replace(sym::list_format_block, list_format);
     replace(sym::list_measure_block, list_measure);
+    g_diag_host = &host;  // DIAG
     replace(sym::list_wrap_block, list_wrap);
     replace(sym::list_wrap_start_block, list_wrap_start);
     replace(sym::list_advance_block, list_advance);

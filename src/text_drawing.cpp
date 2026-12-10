@@ -243,4 +243,14 @@ bool wrap_after(const eu4unicode::FormattedText* breaks, std::size_t end, bool s
     return space || line_before(breaks, end);
 }
 
+std::size_t row_end(std::string_view line, std::size_t fitting) noexcept {
+    if (!fitting || fitting >= line.size()) return fitting;
+    const auto breaks = line_breaks(line);
+    if (!breaks) return fitting;
+    const auto whole = eu4unicode::native_scalar_start(line, fitting);
+    for (auto end = whole; end; --end)
+        if (line_before(breaks.get(), end)) return end;
+    return whole ? whole : eu4unicode::native_scalar_next(line, 0);
+}
+
 }  // namespace unicode_patch

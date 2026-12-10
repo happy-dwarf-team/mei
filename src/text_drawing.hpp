@@ -109,5 +109,10 @@ bool line_before(const eu4unicode::FormattedText* breaks, std::size_t offset) no
 // asking before it put a comma or a closing bracket first on the next line and left an
 // opening bracket last on this one.
 bool wrap_after(const eu4unicode::FormattedText* breaks, std::size_t end, bool space) noexcept;
+// Where a row of `line` ends when `fitting` bytes of it fit: the last place up to there
+// where the rules allow a break, else a whole character. With text left over that keeps a
+// Latin name in Chinese text whole (EU4 Harmony's line fit). `fitting` for text that
+// line_breaks has nothing for. `line` may have the game's colour codes in single bytes.
+std::size_t row_end(std::string_view line, std::size_t fitting) noexcept;
 
 }  // namespace unicode_patch

@@ -465,14 +465,21 @@ void point(void* widget, const void* row, const void* raw) noexcept {
     }
 }
 
-// editor_width_fit: how many bytes of a text fit a row, in whole graphemes.
+// editor_width_fit: how many bytes of a text fit a row, in whole graphemes. A row with text
+// left over ends where Unicode's rules allow a break (row_end), as every other text's lines do.
+// The country history's text has colour codes in single bytes: the game measures it, and only
+// where its rows end changes.
 int width_fit(void* widget, const void* raw) noexcept {
     const auto* text = static_cast<const EngineString*>(raw);
     const auto value = view(*text);
-    if (text->size > 32000 || !eu4unicode::valid_utf8(value)) return g_width_fit.next(widget, raw);
+    if (text->size > 32000) return g_width_fit.next(widget, raw);
     auto line_end = value.find('\n');
     if (line_end != std::string_view::npos && line_end && value[line_end - 1] == '\r') --line_end;
     const auto line = value.substr(0, line_end);
+    if (!eu4unicode::valid_utf8(value)) {
+        const auto fitting = g_width_fit.next(widget, raw);
+        return fitting > 0 ? static_cast<int>(unicode_patch::row_end(line, static_cast<std::size_t>(fitting))) : fitting;
+    }
     try {
         if (line.empty()) return 0;
         const auto* base = static_cast<const std::byte*>(widget);
@@ -480,14 +487,7 @@ int width_fit(void* widget, const void* raw) noexcept {
         const auto margin = reinterpret_cast<int (*)(void*, unsigned char)>((*static_cast<void***>(font))[0xA8 / 8])(font, 1);
         const auto width = static_cast<int>(*reinterpret_cast<const std::uint16_t*>(base + 0x68)) - margin;
         auto fitting = eu4unicode::fitting_grapheme_prefix(line, width, measure_of(widget, line));
-        // With text left over, the row ends where Unicode's rules allow a break, as every other
-        // text's lines do: a Latin name in Chinese text stays whole (EU4 Harmony's line_fit).
-        if (fitting && fitting < line.size()) {
-            const auto breaks = unicode_patch::line_breaks(line);
-            auto end = fitting;
-            while (end && !unicode_patch::line_before(breaks.get(), end)) --end;
-            if (end) fitting = end;
-        }
+        fitting = unicode_patch::row_end(line, fitting);
         // An oversized first grapheme is taken whole, so the game's row builder
         // goes on without splitting it.
         return static_cast<int>(fitting ? fitting : eu4unicode::grapheme_boundaries(line)[1]);
