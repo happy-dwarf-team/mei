@@ -36,7 +36,7 @@ that needs the author's agreement.
 | [Search](#how-search-matches-chinese-and-pinyin) | `search` | 2 hooks, 19 byte patches |
 | [Localisation import](#how-the-localisation-stays-utf-8) | `utf8_localization` | 2 hooks, 1 call |
 | [Script and save lexer](#how-scripts-and-saves-keep-eu4dll-names) | `utf8_scripts`, with `utf8_localization` | 5 hooks |
-| [Text drawing and line breaks](#how-text-is-drawn-and-wrapped) | with `utf8_localization` | 36 blocks, 3 line break blocks of the original and 2 of Mei's own |
+| [Text drawing and line breaks](#how-text-is-drawn-and-wrapped) | with `utf8_localization` | 36 blocks, 3 line break blocks |
 | [Colour stripping](#how-colour-markers-are-stripped) | with `utf8_localization` | 1 hook |
 | [Unit names and idea labels](#how-short-names-are-cut) | with `utf8_localization` | 2 hooks |
 | [Font loader](#how-cjk-fonts-load) | with `utf8_localization` | the U+10FFFF limit, the 64 MiB texture limit, 3 blocks, 2 hooks, the glyph sets |
@@ -167,10 +167,11 @@ Line breaks:
 - The original's main and button blocks ask about the break *before* a character above U+00FF,
   while the game breaks *after* it, so a line could start with ，or 」 and end with 「. Mei asks
   about the break after the glyph in all three.
-- `0x159F510` (one of the width routines) breaks a text into lines at the last space, or with no
-  space on the line at the glyph that does not fit, so a Latin name in Chinese text was cut in two.
-  Two blocks of Mei's own (`list_wrap_block` `0x159F85B`, `list_wrap_start_block` `0x159FBA1`, after
-  EU4 Harmony's `fitted_text.rs`) let it also break before a glyph where the rules allow it.
+- The country history lays its text out in a hidden field of several rows, whose rows end at a space
+  or, when the row has none, where `editor_width_fit` (`0x1537210`) says the row is full: a number or
+  a Latin name in Chinese text was cut in two. Mei moves that end back to the last place where the
+  rules allow a break (`row_end`, after EU4 Harmony's `fit_prefix`). The history's colour codes are
+  single bytes, so its text is not valid UTF-8; the game still measures it.
 - Text without a character of three or more bytes keeps the game's breaks and costs nothing.
 
 ## How colour markers are stripped
@@ -395,7 +396,8 @@ conversion allows, so Chinese, Japanese and Korean never reach a text field. As 
   showed only the end of its name. With Mei the text does not wrap. Without the keyboard the field
   shows the beginning and `...`; with it, the part around the caret, which moves by whole characters.
   Passwords, masked texts, fields of several rows and boxes at least three rows high stay as they
-  were.
+  were. The game stopped the typing where the row was full; now a name can be longer than its
+  field, up to the field's own limit.
 - There is no word step to add: the game's key handler has none, and word breaks are the soft wraps
   above.
 - As in the original, SDL's IME set-up skips the UI-less TSF manager (`sdl_ime_ui_less`), which
@@ -548,9 +550,8 @@ and `src/achievement_hooks.cpp` are Mei's own:
 - Every address of the original: 91 blocks with their 113 continuations, 57 functions, 29 byte
   patches.
 - The call site of the Rich Presence text.
-- Mei's own blocks, which the original does not have: `map_upright_block`, `map_curved_scale_block`,
-  `map_straight_scale_block`, `list_wrap_block` and `list_wrap_start_block`, with their
-  continuations.
+- Mei's own blocks, which the original does not have: `map_upright_block`, `map_curved_scale_block`
+  and `map_straight_scale_block`, with their continuations.
 - Mei's own hook of a field's rows, `editor_rows`, and the two vtables that tell a text box's field
   from other editors.
 - Mei's own hooks of the achievements and the instructions whose bytes give the offsets they read.

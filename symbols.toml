@@ -1687,26 +1687,6 @@ memory = "code"
 resume = "texture_make_return"
 note = "button text (font rdi) makes its texture, r10d by r8d: mov r9d, 0xb; mov edx, r10d; mov rcx, r12; the plugin makes a dense font's texture in pixels"
 
-[symbol.list_wrap_block]
-sha256 = "0121FA374EEE3BD844584C25BD7521399A79DAE0828246A2E343F4D407FCAD38"
-size = 22
-build."eu4-1.37.5-steam-win64" = { rva = 0x159F85B }
-build."eu4-1.37.5.2-gog-win64" = { rva = 0x159637B }
-build."eu4-1.37.5.0-gog-win64" = { rva = 0x159637B }
-memory = "code"
-resume = "list_wrap_return"
-note = "the last place to break the line (r14d and r15d; the width since it in xmm8) is the space at esi, the byte [rax+rdx]; the plugin adds the places before a character"
-
-[symbol.list_wrap_start_block]
-sha256 = "62C1C68CB7A11587BACC2E80AFF088C143A1EA0196F4ADB0665EC4BEF43D34E5"
-size = 11
-build."eu4-1.37.5-steam-win64" = { rva = 0x159FBA1 }
-build."eu4-1.37.5.2-gog-win64" = { rva = 0x15966C1 }
-build."eu4-1.37.5.0-gog-win64" = { rva = 0x15966C1 }
-memory = "code"
-resume = "list_wrap_start_return"
-note = "the line after one broken at r15d starts past the space there: lea r12d, [r15+1]; mov [rbp+0x128], r12d; the plugin starts it at a character there"
-
 [symbol.button_left_float]
 sha256 = "E520C2CFF4611F758B0101B721E80E00491555F711B7F5B3A5F3A87399D76E44"
 size = 3
@@ -2968,15 +2948,6 @@ build."eu4-1.37.5.0-gog-win64" = { rva = 0x1596369 }
 memory = "code"
 note = "where a replaced block continues"
 
-[symbol.list_wrap_return]
-sha256 = "F6D21FDED0767CDA9179FC8DD9FF12F1CAECE8129978B38804807F788CE0779A"
-size = 4
-build."eu4-1.37.5-steam-win64" = { rva = 0x159F871 }
-build."eu4-1.37.5.2-gog-win64" = { rva = 0x1596391 }
-build."eu4-1.37.5.0-gog-win64" = { rva = 0x1596391 }
-memory = "code"
-note = "where a replaced block continues"
-
 [symbol.list_measure_return]
 sha256 = "170B99D3BEA04BC081E3C8D9EE2A669A9A533478201BEEF29A9186D79896DF84"
 size = 4
@@ -2992,15 +2963,6 @@ size = 4
 build."eu4-1.37.5-steam-win64" = { rva = 0x159F9B7 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x15964D7 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x15964D7 }
-memory = "code"
-note = "where a replaced block continues"
-
-[symbol.list_wrap_start_return]
-sha256 = "6757F78CA970004A8B25D66473726ADE92AFC3F7F6D730CDA9232432371C7F49"
-size = 4
-build."eu4-1.37.5-steam-win64" = { rva = 0x159FBAC }
-build."eu4-1.37.5.2-gog-win64" = { rva = 0x15966CC }
-build."eu4-1.37.5.0-gog-win64" = { rva = 0x15966CC }
 memory = "code"
 note = "where a replaced block continues"
 

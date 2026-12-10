@@ -242,13 +242,6 @@ OWN_BLOCKS = {
     0x15978FD: ("texture_make_block", 12, 0x1597909, "texture_make_return",
                 "button text (font rdi) makes its texture, r10d by r8d: mov r9d, 0xb; mov edx, r10d; mov rcx, r12; "
                 "the plugin makes a dense font's texture in pixels"),
-    # A text split into lines (0x159F510, the text in rdi) may break where Unicode's rules allow it.
-    0x159F85B: ("list_wrap_block", 22, 0x159F871, "list_wrap_return",
-                "the last place to break the line (r14d and r15d; the width since it in xmm8) is the space at esi, "
-                "the byte [rax+rdx]; the plugin adds the places before a character"),
-    0x159FBA1: ("list_wrap_start_block", 11, 0x159FBAC, "list_wrap_start_return",
-                "the line after one broken at r15d starts past the space there: lea r12d, [r15+1]; "
-                "mov [rbp+0x128], r12d; the plugin starts it at a character there"),
 }
 # Further places a replaced block of this plugin continues at, besides its resume.
 OWN_CONTINUATIONS = {0x159791B: "texture_kept_reuse"}
