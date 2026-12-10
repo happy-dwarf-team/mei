@@ -690,6 +690,10 @@ int window_message(void* window, std::uint32_t message, std::uint64_t parameter,
     return trapped;
 }
 
+// The caret's line inside the game's caret image (textcursor.dds, 32 x 32): x 5 to 9, from y 5 down.
+// The middle of that line is where the next character goes.
+constexpr float kCaretX = 7, kCaretY = 5;
+
 // The caret update of a text box (paint_editor_ime_rect): when the box has the keyboard,
 // the input method's windows go to its caret, and follow it as it moves.
 void caret(void* outer) noexcept {
@@ -710,7 +714,7 @@ void caret(void* outer) noexcept {
         const auto line_height = reinterpret_cast<int (*)(void*)>((*static_cast<void***>(font))[0x68 / 8])(font);
         RECT client{};
         if (!GetClientRect(g_window, &client)) return;
-        const auto place = unicode_patch::ime_place(position.x, position.y, line_height, client.right, client.bottom);
+        const auto place = unicode_patch::ime_place(position.x + kCaretX, position.y + kCaretY, line_height, client.right, client.bottom);
         if (!place || (g_place && *g_place == *place)) return;
         g_place = place;
         place_windows(*place, 1);
