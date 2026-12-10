@@ -68,6 +68,8 @@ public:
     bool mei = false, mei_map = false;
     // Stage 3: pixels a GUI unit of its fonts takes (one of Mei's interface pages above UI scale 1).
     float dense = 1.0f;
+    // One of Mei's: its fonts' line in GUI units, which is the em of their glyphs.
+    std::int32_t gui_line = 0;
     // Set at the end of the font's load.
     std::string path;
     FontLine line;
@@ -131,6 +133,13 @@ private:
     float reference_em = 0;
 
     bool draw_glyph(std::uint32_t scalar, const GlyphLookup& own, NativeGlyph& record) noexcept {
+        InkBox box;
+        if (!draw_ink(scalar, own, record, box)) return false;
+        if (mei && dense > 1.0f) record.advance = dense_advance(box.advance / dense, gui_line, dense);
+        return true;
+    }
+
+    bool draw_ink(std::uint32_t scalar, const GlyphLookup& own, NativeGlyph& record, InkBox& box) noexcept {
         if (full) return false;
         const auto language = translation_language();
         const NativeGlyph* reference = nullptr;
@@ -143,7 +152,7 @@ private:
                     reference_of = s;
                     break;
                 }
-        const float em = mei ? static_cast<float>(line.line_height) : fit_em(reference, line, system_face_metrics(language, bold));
+        const float em = mei ? static_cast<float>(gui_line) * dense : fit_em(reference, line, system_face_metrics(language, bold));
         last_em = em;
         last_failure = "";
         const InkBox* reference_ink = nullptr;
@@ -163,6 +172,7 @@ private:
             return false;
         }
         last_face = glyph->face;
+        box = glyph->box;
         if (!glyph->box.width) {  // no ink: only its advance
             record = fit_glyph(glyph->box, 0, 0, reference_ink ? reference : nullptr, reference_ink, line);
             return true;
@@ -465,6 +475,7 @@ std::shared_ptr<GlyphSource> end_font_page(std::string_view path, FontLine line)
     try {
         page->path = std::string(path);
         page->line = line;
+        page->gui_line = line.line_height;
         if (page->dense > 1.0f) {
             // Its glyphs are drawn as many times larger, the font's line (sharp_text.cpp, as the font
             // loads) as many times denser.

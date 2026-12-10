@@ -38,6 +38,16 @@ void densities() {
     }
     check(dense_line(18, 1.25f)->line_height == 23, "18 at 1.25: 23 (22.5 up)");
     check(!dense_line(0, 1.25f), "no line: none");
+    check(dense_advance(18.0f, 18, 1.25f) == 22, "a full-width glyph never takes more of a line: 22 of 22.5");
+    check(dense_advance(18.0f, 18, 1.1f) == 19, "nor at 1.1: 19 of 19.8");
+    check(dense_advance(9.42f, 18, 1.25f) == 11, "a letter 9 wide at scale 1: 11 of 11.25, not its own 11.78");
+    check(dense_advance(9.6f, 18, 1.25f) == 12, "one 10 wide: 12.5 down");
+    check(dense_advance(6.8f, 18, 1.25f) == 9, "one 7 wide: 8.75 up");
+    check(dense_advance(4.2f, 18, 1.25f) == 5 && dense_advance(0.0f, 18, 1.25f) == 0, "whole pixels stay whole");
+    for (const float advance : {0.0f, 4.4f, 9.6f, 16.0f, 18.0f})
+        for (const float density : {1.0f, 2.0f, 3.0f, 4.0f})
+            check(static_cast<float>(dense_advance(advance, 16, density)) == std::round(advance) * density,
+                  "at a whole scale the advance is the one at scale 1 as many times over");
     check(dense_page_side(2048, 1.0f, 16384) == 2048, "a page at 1 keeps its side");
     check(dense_page_side(2048, 1.25f, 16384) == 2560, "1.25: 2560");
     check(dense_page_side(2048, 1.1f, 16384) == 2304, "1.1: up to 256");

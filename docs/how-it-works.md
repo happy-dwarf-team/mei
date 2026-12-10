@@ -292,6 +292,10 @@ Harmony 1.2.0 does it; `src/sharp_text.hpp`):
   height and each glyph's size, offsets and advance) becomes one over the density and its line height
   the least the game still takes as the old one, so the text keeps its GUI units. The map's font stays
   at 1: the UI scale does not stretch the map.
+- A glyph's ink is drawn at the font's size times the density, but its advance is the one it has at UI
+  scale 1 times the density, in whole pixels (a full-width glyph's rounded down), not its own at the
+  larger size: the game cuts a text that does not fit its box, and one that fits at UI scale 1 fits at
+  any.
 - Main text puts each glyph's corners on pixel edges, from the device's projection and viewport.
   Button and tooltip text is drawn into a texture made in pixels rather than GUI units, its glyphs'
   corners kept as floats and put on the texture's pixel edges, and the texture is shown at its own

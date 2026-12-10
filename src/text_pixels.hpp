@@ -32,6 +32,12 @@ struct DenseLine {
 };
 std::optional<DenseLine> dense_line(std::int32_t line, float density) noexcept;
 
+// A glyph's advance on a page drawn `density` times denser, for `advance`, its own at UI scale 1 in
+// a font of `line` GUI units: whole pixels that take as much of a line as the whole pixels it takes
+// at UI scale 1, so that a text that fits its box there fits it at every scale. The nearest, half a
+// pixel down; for a full-width glyph never more, as a line of those gains as much on each.
+std::int16_t dense_advance(float advance, std::int32_t line, float density) noexcept;
+
 // The side of one of Mei's interface pages drawn `density` times denser: `side` grown with the
 // density, in steps of 256, so that it holds about as many glyphs; at most `most`.
 std::uint32_t dense_page_side(std::uint32_t side, float density, std::uint32_t most) noexcept;

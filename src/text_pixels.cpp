@@ -19,6 +19,14 @@ std::optional<DenseLine> dense_line(std::int32_t line, float density) noexcept {
     return std::nullopt;
 }
 
+std::int16_t dense_advance(float advance, std::int32_t line, float density) noexcept {
+    // The density is a scale the game keeps as a float: the slack keeps 20.000001 at 20.
+    constexpr float kSlack = 0.001f;
+    const auto plain = std::max(0L, std::lround(advance));
+    const float pixels = static_cast<float>(plain) * std::clamp(density, 1.0f, kMostDense);
+    return static_cast<std::int16_t>(plain >= line ? std::floor(pixels + kSlack) : std::ceil(pixels - 0.5f - kSlack));
+}
+
 std::uint32_t dense_page_side(std::uint32_t side, float density, std::uint32_t most) noexcept {
     const float grown = static_cast<float>(side) * std::clamp(density, 1.0f, kMostDense);
     const auto steps = static_cast<std::uint32_t>(std::ceil(grown / 256.0f));
