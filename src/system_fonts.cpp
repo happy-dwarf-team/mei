@@ -7,6 +7,7 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 #include <mutex>
@@ -122,16 +123,25 @@ const wchar_t* language_locale(CjkLanguage language) noexcept {
     }
 }
 
-const wchar_t* language_family(CjkLanguage language) noexcept {
+FaceSource language_faces(CjkLanguage language) noexcept {
+    static constexpr std::array<std::array<const wchar_t*, 4>, 4> families{{
+        {L"Microsoft YaHei", L"MS Gothic", L"Malgun Gothic", L"Yu Gothic UI"},
+        {L"Microsoft JhengHei", L"Microsoft YaHei", L"MS Gothic", L"Malgun Gothic"},
+        {L"Yu Gothic UI", L"MS Gothic", L"Microsoft YaHei", L"Malgun Gothic"},
+        {L"Malgun Gothic", L"Microsoft YaHei", L"MS Gothic", L"Yu Gothic UI"},
+    }};
     switch (language) {
-    case CjkLanguage::traditional: return L"Microsoft JhengHei";
-    case CjkLanguage::japanese: return L"Yu Gothic UI";
-    case CjkLanguage::korean: return L"Malgun Gothic";
-    default: return L"Microsoft YaHei";
+    case CjkLanguage::traditional: return {families[1]};
+    case CjkLanguage::japanese: return {families[2]};
+    case CjkLanguage::korean: return {families[3]};
+    default: return {families[0]};
     }
 }
 
-std::optional<SystemGlyph> draw_system_glyph(std::uint32_t scalar, CjkLanguage language, float em, bool bold) noexcept {
+const wchar_t* language_family(CjkLanguage language) noexcept { return language_faces(language).families.front(); }
+
+std::optional<SystemGlyph> draw_system_glyph(std::uint32_t scalar, CjkLanguage language, float em, bool bold,
+                                             const FaceSource& faces) noexcept {
     const auto fail = [](const char* why) -> std::optional<SystemGlyph> {
         t_failure = why;
         return std::nullopt;
@@ -153,14 +163,31 @@ std::optional<SystemGlyph> draw_system_glyph(std::uint32_t scalar, CjkLanguage l
             text[0] = static_cast<wchar_t>(scalar);
         }
         OneCharacter source(text, length, language_locale(language));
-        UINT32 mapped = 0;
         ComPtr<IDWriteFont> font;
         FLOAT scale = 1;
         const auto weight = bold ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_NORMAL;
-        if (FAILED(dw.fallback->MapCharacters(&source, 0, length, dw.fonts.Get(), language_family(language), weight,
-                                              DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, &mapped, &font,
-                                              &scale)) ||
-            !font || mapped < length)
+        auto* const fallback = faces.fallback ? faces.fallback : dw.fallback.Get();
+        const auto map = [&](const wchar_t* family) {
+            UINT32 mapped = 0;
+            if (SUCCEEDED(fallback->MapCharacters(&source, 0, length, dw.fonts.Get(), family, weight,
+                                                  DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, &mapped, &font,
+                                                  &scale)) &&
+                font && mapped >= length)
+                return true;
+            font.Reset();
+            return false;
+        };
+        const auto installed = [&](const wchar_t* family) {
+            UINT32 index = 0;
+            BOOL exists = FALSE;
+            return SUCCEEDED(dw.fonts->FindFamilyName(family, &index, &exists)) && exists;
+        };
+        if (faces.families.empty()) return fail("no family to ask");
+        // A missing family last: its fallback would pick a face per character, where the next family
+        // draws the whole text.
+        if (std::none_of(faces.families.begin(), faces.families.end(),
+                         [&](auto* family) { return installed(family) && map(family); }) &&
+            !map(faces.families.front()))
             return fail("no system font has it");
         ComPtr<IDWriteFontFace> face;
         if (FAILED(font->CreateFontFace(&face))) return fail("no font face");
@@ -213,6 +240,25 @@ std::optional<SystemGlyph> draw_system_glyph(std::uint32_t scalar, CjkLanguage l
 }
 
 const char* system_glyph_failure() noexcept { return t_failure; }
+
+bool system_fonts_draw(CjkLanguage language, const FaceSource& faces) noexcept {
+    const auto own = [&]() -> std::uint32_t {
+        switch (language) {
+        case CjkLanguage::japanese: return 0x306E;  // の
+        case CjkLanguage::korean: return 0xD55C;    // 한
+        default: return 0x7684;                     // 的
+        }
+    }();
+    for (const std::uint32_t scalar : {std::uint32_t{'A'}, own}) {
+        const auto glyph = draw_system_glyph(scalar, language, 16, false, faces);
+        if (!glyph) return false;
+        if (std::none_of(glyph->coverage.alpha.begin(), glyph->coverage.alpha.end(), [](auto a) { return a > 0x7F; })) {
+            t_failure = "a character has no ink";
+            return false;
+        }
+    }
+    return true;
+}
 
 FaceMetrics system_face_metrics(CjkLanguage language, bool bold) noexcept {
     // Microsoft YaHei's: 2048 units, ascent 2167, descent 536.
