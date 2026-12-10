@@ -39,7 +39,7 @@ Mei 還讓存檔名保留原文（如 `奧斯曼1444_11_11.eu4`），Steam 好�
 
 ![](https://anvil.happydwarf.dev/workshop/mei-tchinese-extra1.png)
 
-- **輸入法：** 沒有用真實的輸入法測試。測試時直接向視窗傳送已完成的文字，所以候選視窗和正在組字的內容尚未測試。
+- **輸入法：** 已用微軟拼音以及微軟日文、韓文輸入法測試。尚未測試同時開啟 Anvil 選單的情況。
 
 [![](https://anvil.happydwarf.dev/workshop/mei-tchinese-docs.png)](https://anvil.happydwarf.dev/plugins/mei/) [![](https://anvil.happydwarf.dev/workshop/mei-tchinese-github.png)](https://github.com/happy-dwarf-team/mei)
 

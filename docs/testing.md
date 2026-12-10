@@ -38,8 +38,9 @@ dates) and Mei's `tests/port_tests.cpp`, `tests/localisation_tests.cpp`,
 | 9 Dec | Steam 1.37.5 | [mei#124](https://github.com/happy-dwarf-team/mei/pull/124); Anvil 1.28.0; Tongs 0.38.0 | the UTF-8 Chinese mod pair, Mei's fonts | [UTF-8 translation mods](#utf-8-translation-mods) | menus, map names, events, search and a save round trip work; `error.log` stays at the game's own lines |
 | 9 Dec | Steam 1.37.5 | [mei#124](https://github.com/happy-dwarf-team/mei/pull/124) and Mei 0.9.1; Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, Mei's fonts, an edited Russia 1719 save | [short names](#short-names) | idea labels and army names cut on whole characters; a mixed-encoding province name found by pinyin |
 | 9 Dec | Steam 1.37.5 | [mei#119](https://github.com/happy-dwarf-team/mei/pull/119); Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, Mei's fonts, new 1444 games | [family names](#family-names) | rulers, heirs, advisors, envoys, generals and mercenary leaders show the family name first |
+| 10 Dec | Steam 1.37.5 | [mei#111](https://github.com/happy-dwarf-team/mei/pull/111) and Mei 0.9.1; Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, Mei's fonts, the Russia 1719 save | [input methods](#input-methods) | Microsoft Pinyin and Microsoft's Japanese and Korean input methods compose at the caret and keep their keys |
 
-Never tested: an IME's candidate window and composition, a multiplayer session, a Japanese
+Never tested: an input method with Anvil's overlay open, a multiplayer session, a Japanese
 translation mod (none for 1.37 on the Workshop), a text field of several rows, selecting with a
 mouse drag, and long play.
 
@@ -383,9 +384,27 @@ With `utf8_input`:
 - Before the key hooks, one Backspace removed one byte of 兰: the field showed 法 and a broken
   letter.
 
-Not checked: IME composition itself (the candidate window, `WM_IME_COMPOSITION` and the composing
-text in the field). A real IME commit reaches the game through `ImmGetCompositionString`, which a
-message from another process cannot fill, so it needs typing with an IME by hand.
+Composition itself is a test of its own, with real key presses: [input methods](#input-methods).
+
+## Input methods
+
+10 December, the Chinese mods, borderless at 3440×1440: real key presses (`SendInput`) with Microsoft
+Pinyin as the game window's input language, screenshots of the screen (an input method's windows are
+not in the game's own picture), the field's text through Tongs. Pinyin in the save dialog's name and
+an army's name; Microsoft's Japanese and Korean input methods in the save dialog's name.
+
+| Step | Mei 0.9.1 | With [mei#111](https://github.com/happy-dwarf-team/mei/pull/111) |
+| --- | --- | --- |
+| Composing | nothing shows | the composition starts at the caret, the candidates are below its line; both follow the caret |
+| Space, a digit, the arrows | Space picks the first candidate, unseen | pick a candidate; the text arrives once |
+| Enter in a composition | saves the game and closes the dialog | commits the letters; the dialog stays |
+| Backspace in a composition | also deletes the field's text | edits the composition alone |
+| Escape in a composition | | drops the composition; the dialog stays |
+| Shift (Pinyin's Chinese and English) | | switches |
+| The field loses the keyboard | | the composition and its windows go, and no text arrives |
+| Space and Q on the map, Pinyin on | | pause and change the map mode; no window shows |
+| Japanese: `nihon`, Space, Enter | | 日本 |
+| Korean: `dkssud`, Space | | 안녕 and the space |
 
 ## Text field
 

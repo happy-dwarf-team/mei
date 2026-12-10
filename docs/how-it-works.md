@@ -370,7 +370,7 @@ conversion allows, so Chinese, Japanese and Korean never reach a text field. As 
 | `input_block` `0x1569F91` | handles SDL's text event byte by byte | the original's `dispatch_utf8`: the whole text as one tagged event on the game's queue; continues at `input_return` |
 | `consume_editor_commit` `0x15354E0` | a text field takes one character | for the queue's caller only: the whole tagged text, through the field's refused characters and the game's seven-character restriction |
 | `insert_editor_commit` `0x1536B80` | inserts the field's text | for that consumer's call only: inserts the whole text, records the undo step and puts the caret on a grapheme boundary |
-| `editor_key` `0x15366C0`, `editor_left` `0x15384D0`, `editor_right` `0x15385A0` | Backspace, Delete and the arrows step by byte | in a UTF-8 field, step by grapheme; Ctrl+A selects all, Ctrl+Z and Ctrl+Shift+Z undo and redo, up and down move between rows (the original's `editor_key` and `editor_arrow` without its shaped paragraphs and IME state; `native_editor_text.cpp`) |
+| `editor_key` `0x15366C0`, `editor_left` `0x15384D0`, `editor_right` `0x15385A0` | Backspace, Delete and the arrows step by byte | in a UTF-8 field, step by grapheme; in every field, plain Home and End move the caret to the row's start and end (the game's select it, as Shift+Home and Shift+End do); Ctrl+A selects all, Ctrl+Z and Ctrl+Shift+Z undo and redo, up and down move between rows (the original's `editor_key` and `editor_arrow` without its shaped paragraphs and IME state; `native_editor_text.cpp`) |
 | `editor_selection` `0x153B170` | keeps a selection in bytes | takes in every grapheme it touches, whichever way it runs |
 | `editor_point` `0x15361F0` | a click lands on a byte | lands on the nearest grapheme boundary |
 | `paste_editor_clipboard` `0x1539240` | pastes what Windows-1252 has | pastes the clipboard's UTF-8 as one commit, through the field's refused characters |
@@ -379,7 +379,8 @@ conversion allows, so Chinese, Japanese and Korean never reach a text field. As 
 | `editor_width_fit` `0x1537210`, `editor_word_break` `0x1539820`, `construct_editor_space_row` `0x1539620` | fit and wrap a row by bytes | by whole graphemes |
 | `prefix_assign_block_*` (three calls of `std::string` assign) | cut a text at a byte limit | cut at the last whole grapheme. The original hooks the assign itself, which has 17,000 call sites; Mei replaces the three calls |
 | `destroy_editor` `0x1533D90` | destroys a field | forgets its undo history |
-| `focus_editor_ime_rect` `0x1535250`, `blur_editor_ime_rect` `0x15353F0`, `hide_editor` `0x15340A0`, `show_native_ime_candidates` `0x1764940` | focus, and SDL's window messages | the game's dispatch consumes Ctrl+Shift+Z before a field sees it, so Ctrl+Z with or without Shift comes from the window's messages while a field has the keyboard (the original's path, without its IME state) |
+| `focus_editor_ime_rect` `0x1535250`, `blur_editor_ime_rect` `0x15353F0`, `hide_editor` `0x15340A0`, `show_native_ime_candidates` `0x1764940` | focus, and SDL's window messages | the game's dispatch consumes Ctrl+Shift+Z before a field sees it, so Ctrl+Z with or without Shift comes from the window's messages while a field has the keyboard (the original's path, without its IME state). The IME's messages: see below |
+| `paint_editor_ime_rect` `0x1534250` | moves a field's caret | while the field has the keyboard, places the IME's windows at the caret (`ime_window.cpp`) |
 
 - Fields with text that is not UTF-8 (a Windows-1252 name) keep the game's handling.
 - The temporary editors of tooltips and the lobby's chat (two more call sites) are left alone, as in
@@ -387,8 +388,25 @@ conversion allows, so Chinese, Japanese and Korean never reach a text field. As 
 - There is no word step to add: the game's key handler has none, and word breaks are the soft wraps
   above.
 - As in the original, SDL's IME set-up skips the UI-less TSF manager (`sdl_ime_ui_less`), which
-  would ask the game to draw the candidates itself, so the IME's own candidate window shows (not
-  checked with a real IME).
+  would ask the game to draw the candidates itself, so the IME's own windows show.
+
+SDL 2.0.4 keeps those windows hidden: it clears the flags of `WM_IME_SETCONTEXT`, swallows the
+composition messages, and makes a game key of each key the IME takes. While a field has the
+keyboard, Mei's hook of SDL's IME handler (`show_native_ime_candidates`) changes that
+(`ime_route` in `ime_window.hpp`):
+
+| Message | SDL | Mei, while a field has the keyboard |
+| --- | --- | --- |
+| `WM_IME_SETCONTEXT` | clears the flags that show the IME's windows | gives them back, outside a field too: there the composition messages stay with SDL, so nothing shows |
+| `WM_IME_STARTCOMPOSITION`, `WM_IME_COMPOSITION`, `WM_IME_NOTIFY` | swallowed | to `DefWindowProc`, so Windows shows the composition and the candidates. `WM_IME_COMPOSITION` goes without its result flags: SDL has already sent the committed text |
+| `WM_KEYDOWN`, `WM_KEYUP` with `VK_PROCESSKEY` | the key's scan code becomes a game key | ends in the IME handler: Enter that picks a candidate does not confirm the dialog, Backspace that edits the composition deletes nothing in the field. Ctrl+Z outside a composition is still the field's undo |
+| `WM_IME_ENDCOMPOSITION` | swallowed | to `DefWindowProc`, also after the field lost the keyboard; losing the keyboard cancels the composition |
+
+The caret hook places the composition window at the caret (`CFS_FORCE_POSITION`) and the
+candidate window below the caret's line (`CFS_EXCLUDE` with that line across the window, so it
+never covers the text being typed), at each caret move and at each new composition or candidate
+list. Outside a field nothing changes: SDL keeps the windows hidden and the game's shortcuts work
+with an IME switched on.
 
 ## How dates and combat titles are reordered
 
@@ -539,8 +557,8 @@ In the original's order, from the lab's analysis:
    above UI scale 1 (stage 3), and map names are drawn from distance fields (stage 4, above).
    [run-time-glyphs.md](run-time-glyphs.md) is the design and its stages; it takes the original's way
    of keeping a mod's fonts, but not its D3D9 hooks and supplemental pages.
-2. **The IME**: the composition display and how it works with Anvil's overlay, which also takes text
-   input; then a test with a real IME (Microsoft Pinyin, Microsoft IME for Japanese and Korean).
+2. **The IME**: the composition drawn inside the field, as the original does (Mei shows the IME's
+   own windows at the caret), and how it works with Anvil's overlay, which also takes text input.
    After this the typed query is always UTF-8, and the Windows-1252 conversion of
    `src/game_text.cpp` can go. The original's selection boxes, which only shaped paragraphs and
    fields of several rows need, come with it.

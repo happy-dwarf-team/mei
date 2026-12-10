@@ -11,12 +11,17 @@
 // commit. A field whose text is not UTF-8 (a save's name in Windows-1252) makes
 // native_edit_view throw and keeps the game's own handling.
 //
-// Not done yet (docs/how-it-works.md): the IME's composition display, and the
+// The input method: while a field has the keyboard, Windows draws the composition and
+// candidate windows at the field's caret, and keys the input method takes stay with it
+// (ime_window.hpp). The original draws the composition inside the field instead.
+//
+// Not done yet (docs/how-it-works.md): the composition drawn inside the field, and the
 // original's selection boxes for fields of several rows and shaped paragraphs,
 // which only those two need.
 #include "text_input.hpp"
 
 #include <windows.h>
+#include <imm.h>
 #include <intrin.h>
 
 #include <algorithm>
@@ -24,6 +29,7 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 
@@ -32,6 +38,7 @@
 #include "editor_document.hpp"
 #include "engine_string.hpp"
 #include "game_text.hpp"
+#include "ime_window.hpp"
 #include "native_editor_text.hpp"
 #include "native_text_event.hpp"
 #include "unicode_editor.hpp"
@@ -67,7 +74,11 @@ anvil::HookOf<sym::focus_editor_ime_rect> g_focus;
 anvil::HookOf<sym::blur_editor_ime_rect> g_blur;
 anvil::HookOf<sym::hide_editor> g_hide;
 anvil::HookOf<sym::show_native_ime_candidates> g_window_message;
+anvil::HookOf<sym::paint_editor_ime_rect> g_caret;
 void* g_focused = nullptr;  // the text box with the keyboard, for window_message
+unsigned g_focusing = 0;    // inside the game's focus, whose caret update has no parent position yet
+HWND g_window = nullptr;    // the game's window, from SDL's messages
+std::optional<unicode_patch::ImePlace> g_place;  // where the input method's windows were put last
 using Assign = EngineString* (*)(EngineString*, const char*, std::uint64_t);
 Assign g_assign = nullptr;
 void (*g_string_destroy)(EngineString*) = nullptr;
@@ -203,21 +214,85 @@ struct Transaction {
 
 constexpr std::size_t kFieldOfBox = 0xC8;  // the text field in its box
 
+// The input method's context of the game's window, released at the end of a scope.
+struct ImeContext {
+    HWND window;
+    HIMC context;
+    explicit ImeContext(HWND owner) : window(owner), context(owner ? ImmGetContext(owner) : nullptr) {}
+    ~ImeContext() {
+        if (context) ImmReleaseContext(window, context);
+    }
+    ImeContext(const ImeContext&) = delete;
+    ImeContext& operator=(const ImeContext&) = delete;
+};
+
+bool composing(const ImeContext& ime) {
+    return ime.context && ImmGetCompositionStringW(ime.context, GCS_COMPSTR, nullptr, 0) > 0;
+}
+
+// Puts the composition window and the candidate lists in mask (bit n for list n) at the caret.
+void place_windows(const unicode_patch::ImePlace& place, DWORD mask) {
+    // The setters send the window messages at once; the notification they cause must not place again.
+    static bool placing = false;
+    if (placing) return;
+    placing = true;
+    struct Reset {
+        ~Reset() { placing = false; }
+    } reset;
+    const ImeContext ime(g_window);
+    if (!ime.context) return;
+    COMPOSITIONFORM composition{};
+    composition.dwStyle = CFS_FORCE_POSITION;
+    composition.ptCurrentPos = place.composition;
+    ImmSetCompositionWindow(ime.context, &composition);
+    // Input methods number their candidate lists; not every one uses list 0.
+    for (DWORD index = 0; index < 4; ++index) {
+        if (!((mask ? mask : 1) & (1u << index))) continue;
+        CANDIDATEFORM candidate{};
+        candidate.dwIndex = index;
+        candidate.dwStyle = CFS_EXCLUDE;
+        candidate.ptCurrentPos = place.candidate;
+        candidate.rcArea = place.line;
+        ImmSetCandidateWindow(ime.context, &candidate);
+    }
+}
+
+// A field that loses the keyboard drops its composition, so the input method's windows
+// do not stay over the game and its text does not go to whatever has the keyboard next.
+void cancel_composition() {
+    const ImeContext ime(g_window);
+    if (!composing(ime)) return;
+    ImmNotifyIME(ime.context, NI_COMPOSITIONSTR, CPS_CANCEL, 0);
+    ImmNotifyIME(ime.context, NI_CLOSECANDIDATE, 0, 0);
+}
+
+void lose_keyboard(void* outer) noexcept {
+    if (g_focused != outer) return;
+    cancel_composition();
+    g_focused = nullptr;
+    g_place.reset();
+}
+
 void focus(void* outer) noexcept {
+    ++g_focusing;
     g_focus.next(outer);
-    if (static_cast<const std::byte*>(outer)[0x260] == std::byte{1}) g_focused = outer;
+    --g_focusing;
+    if (static_cast<const std::byte*>(outer)[0x260] == std::byte{1}) {
+        if (g_focused != outer) g_place.reset();
+        g_focused = outer;
+    }
 }
 void blur(void* outer) noexcept {
+    lose_keyboard(outer);
     g_blur.next(outer);
-    if (g_focused == outer) g_focused = nullptr;
 }
 void hide(void* outer) noexcept {
-    if (g_focused == outer) g_focused = nullptr;
+    lose_keyboard(outer);
     g_hide.next(outer);
 }
 
 void destroy(void* outer) noexcept {
-    if (g_focused == outer) g_focused = nullptr;
+    lose_keyboard(outer);
     const auto found = g_histories.find(static_cast<std::byte*>(outer) + kFieldOfBox);
     if (found != g_histories.end()) {
         found->second->alive = false;
@@ -493,12 +568,21 @@ void vertical(void* widget, bool down, bool extend) {
 }
 
 constexpr std::uint32_t kKeyRight = 0x4000004F, kKeyLeft = 0x40000050, kKeyDown = 0x40000051, kKeyUp = 0x40000052;
+constexpr std::uint32_t kKeyHome = 0x4000004A, kKeyEnd = 0x4000004D;
 constexpr std::uint32_t kCtrl = 1, kShift = 4;
 
 // The original's editor_key without its IME state. A field whose text is not UTF-8
 // throws in native_edit_state and keeps the game's own handling.
 bool key(void* widget, const void* raw) noexcept {
     const auto* event = static_cast<const KeyEvent*>(raw);
+    // The game's plain Home and End call the methods that select to the row's start and
+    // end (slots 0x1D8, 0x1E8), as Shift+Home and Shift+End do; the ones beside them
+    // (0x1E0, 0x1F0) only move the caret and drop the selection. Rows end on whole
+    // characters, so this holds for any text.
+    if (!event->modifiers && (event->key == kKeyHome || event->key == kKeyEnd)) {
+        reinterpret_cast<void (*)(void*)>((*static_cast<void***>(widget))[(event->key == kKeyHome ? 0x1E0 : 0x1F0) / 8])(widget);
+        return true;
+    }
     try {
         if ((event->key == 'a' || event->key == 'A') && event->modifiers == kCtrl) {
             eu4unicode::native_edit_select_all(widget);
@@ -550,20 +634,92 @@ bool key(void* widget, const void* raw) noexcept {
     }
 }
 
-// The game's dispatch can consume Ctrl+Shift+Z before a field sees it, so the
-// original takes history keys in SDL's window message path while a field has the
-// keyboard (show_native_ime_candidates; the rest of it is IME state).
+// SDL's input method messages (show_native_ime_candidates); a non-zero return ends the
+// window procedure before SDL's key handling and DefWindowProc. What happens to each
+// message is ime_route's (ime_window.hpp).
+//
+// The game's dispatch can also consume Ctrl+Shift+Z before a field sees it, so the
+// original takes history keys here while a field has the keyboard.
 int window_message(void* window, std::uint32_t message, std::uint64_t parameter, void* flags, void* video) noexcept {
-    const auto scan = flags ? *static_cast<const std::int64_t*>(flags) : 0;
-    const auto virtual_key = parameter == VK_PROCESSKEY ? MapVirtualKeyW(static_cast<UINT>((scan >> 16) & 0xFF), MAPVK_VSC_TO_VK)
-                                                        : static_cast<UINT>(parameter);
+    if (window) g_window = static_cast<HWND>(window);
+    auto* lparam = static_cast<LPARAM*>(flags);
+    const LPARAM incoming = lparam ? *lparam : 0;
+    const auto virtual_key = parameter == VK_PROCESSKEY
+                                 ? MapVirtualKeyW(static_cast<UINT>((incoming >> 16) & 0xFF), MAPVK_VSC_TO_VK)
+                                 : static_cast<UINT>(parameter);
+    const auto route = unicode_patch::ime_route(message, parameter, g_focused != nullptr);
     const int trapped = g_window_message.next(window, message, parameter, flags, video);
-    if (message != WM_KEYDOWN || virtual_key != 'Z' || !g_focused || !(GetKeyState(VK_CONTROL) & 0x8000) ||
-        (GetKeyState(VK_MENU) & 0x8000) || (GetKeyState(VK_LWIN) & 0x8000) || (GetKeyState(VK_RWIN) & 0x8000))
-        return trapped;
-    const KeyEvent event{'z', 0, (GetKeyState(VK_SHIFT) & 0x8000) ? kCtrl | kShift : kCtrl};
-    key(static_cast<std::byte*>(g_focused) + kFieldOfBox, &event);
-    return 1;
+    try {
+        switch (route) {
+        case unicode_patch::ImeRoute::context:
+            // SDL cleared the flags that let Windows show its windows; the next caret update places them anew.
+            if (lparam) *lparam = incoming;
+            g_place.reset();
+            return trapped;
+        case unicode_patch::ImeRoute::start:
+            if (g_place) place_windows(*g_place, 1);
+            return 0;
+        case unicode_patch::ImeRoute::notify:
+            if (g_place && (parameter == IMN_OPENCANDIDATE || parameter == IMN_CHANGECANDIDATE))
+                place_windows(*g_place, static_cast<DWORD>(incoming));
+            return 0;
+        case unicode_patch::ImeRoute::end:
+            return 0;
+        case unicode_patch::ImeRoute::composition:
+            // SDL has sent the committed text; Windows only redraws its composition window.
+            DefWindowProcW(static_cast<HWND>(window), message, parameter, unicode_patch::without_result(incoming));
+            return 1;
+        case unicode_patch::ImeRoute::method_key:
+        case unicode_patch::ImeRoute::game:
+            break;
+        }
+        if (message == WM_INPUTLANGCHANGE) g_place.reset();
+        const bool history = message == WM_KEYDOWN && virtual_key == 'Z' && g_focused && (GetKeyState(VK_CONTROL) & 0x8000) &&
+                             !(GetKeyState(VK_MENU) & 0x8000) && !(GetKeyState(VK_LWIN) & 0x8000) &&
+                             !(GetKeyState(VK_RWIN) & 0x8000);
+        // Ctrl+Z that the input method passed on is the field's undo; inside a composition it is the input method's.
+        if (history && !(route == unicode_patch::ImeRoute::method_key && composing(ImeContext(g_window)))) {
+            const KeyEvent event{'z', 0, (GetKeyState(VK_SHIFT) & 0x8000) ? kCtrl | kShift : kCtrl};
+            key(static_cast<std::byte*>(g_focused) + kFieldOfBox, &event);
+            return 1;
+        }
+        // Enter, Backspace, Escape and the rest that edit the composition are not the game's keys.
+        if (route == unicode_patch::ImeRoute::method_key) return 1;
+    } catch (...) {
+    }
+    return trapped;
+}
+
+// The caret's line inside the game's caret image (textcursor.dds, 32 x 32): x 5 to 9, from y 5 down.
+// The middle of that line is where the next character goes.
+constexpr float kCaretX = 7, kCaretY = 5;
+
+// The caret update of a text box (paint_editor_ime_rect): when the box has the keyboard,
+// the input method's windows go to its caret, and follow it as it moves.
+void caret(void* outer) noexcept {
+    g_caret.next(outer);
+    // The focus's own update comes before the box has its place on screen for this frame.
+    if (outer != g_focused || g_focusing || !g_window) return;
+    try {
+        const auto* base = static_cast<const std::byte*>(outer);
+        auto* sprite = *reinterpret_cast<void* const*>(base + 0x1F0);
+        auto* font = *reinterpret_cast<void* const*>(base + kFieldOfBox + 0x98);
+        if (!sprite || !font) return;
+        // The caret sprite's place, in the window's pixels: the text's origin, scroll and
+        // alignment included (the original's paint_editor_ime_rect).
+        struct Position {
+            float x, y;
+        } position{};
+        reinterpret_cast<Position* (*)(void*, Position*)>((*static_cast<void***>(sprite))[0x178 / 8])(sprite, &position);
+        const auto line_height = reinterpret_cast<int (*)(void*)>((*static_cast<void***>(font))[0x68 / 8])(font);
+        RECT client{};
+        if (!GetClientRect(g_window, &client)) return;
+        const auto place = unicode_patch::ime_place(position.x + kCaretX, position.y + kCaretY, line_height, client.right, client.bottom);
+        if (!place || (g_place && *g_place == *place)) return;
+        g_place = place;
+        place_windows(*place, 1);
+    } catch (...) {
+    }
 }
 
 // editor_arrow: the caret moves one grapheme, across rows too.
@@ -613,6 +769,7 @@ std::size_t load_text_input(anvil::Host& host, std::vector<anvil::Change>& chang
     host.hook(g_blur, sym::blur_editor_ime_rect, blur);
     host.hook(g_hide, sym::hide_editor, hide);
     host.hook(g_window_message, sym::show_native_ime_candidates, window_message);
+    host.hook(g_caret, sym::paint_editor_ime_rect, caret);
     g_caret_position = host.function(sym::editor_caret_position);
     changes.push_back(host.replace_block(sym::editor_fit_block, fit));
     changes.push_back(host.replace_block(sym::prefix_assign_block_153a306, assign_prefix));
@@ -622,7 +779,7 @@ std::size_t load_text_input(anvil::Host& host, std::vector<anvil::Change>& chang
     // candidates itself (it does not); the original jumps past it, so the IME's own
     // candidate window shows: jmp rel32 to 0x1764F82, then two NOPs.
     changes.push_back(host.patch(sym::sdl_ime_ui_less, {0xE9, 0x27, 0x01, 0x00, 0x00, 0x90, 0x90}));
-    return 23;
+    return 24;
 }
 
 }  // namespace unicode_patch

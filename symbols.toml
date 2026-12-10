@@ -1298,6 +1298,7 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x1534250 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x152B150 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x152B150 }
 memory = "code"
+signature = "void (void* outer)"
 note = "function hook of the original (paint_editor_ime_rect)"
 
 [symbol.draw_editor_text]
