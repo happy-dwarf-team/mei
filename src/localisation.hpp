@@ -10,6 +10,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -79,6 +80,18 @@ bool token_has_legacy_escape(const char* text, std::size_t capacity) noexcept;
 // is: an escape cut short or one that makes no character stays. For a token the original's import
 // rejects as a whole.
 std::string decode_readable_escapes(std::string_view text);
+
+// A token's escapes as a file saved in UTF-8 as a whole holds them: each byte of an escape is the
+// Windows-1252 character it stood for, so a byte of 0x80 and above takes two or three bytes. Empty
+// when the token is not written so. In a file in Windows-1252 the same bytes can be whole escapes
+// of other characters (0x10 C2 AC 4E is 京 here and 곂N there), so only the file can tell.
+std::optional<std::string> decode_utf8_escapes(std::string_view text);
+
+// The script files open on this thread that start with a UTF-8 signature, by their lexer.
+void set_signed_lexer(const void* lexer, bool has_signature) noexcept;
+bool signed_lexer(const void* lexer) noexcept;
+// A script token was decoded by decode_utf8_escapes.
+void count_utf8_token() noexcept;
 
 struct LexerCounts {
     std::uint64_t script;    // script tokens decoded from EU4DLL escapes

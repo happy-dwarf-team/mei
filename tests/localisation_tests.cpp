@@ -166,6 +166,29 @@ int localisation_tests() {
     check(decode_readable_escapes("\xD6st\x10") == "\xD6st\x10", "Windows-1252 stays");
     check(decode_readable_escapes("\x10\x01\xE1") == utf8(u8"\u0101"), "a character EU4DLL moved by 0xE000");
 
+    // The same escapes in a script saved in UTF-8 as a whole, and the files that are.
+    using unicode_patch::decode_utf8_escapes;
+    check(decode_utf8_escapes("\x10\xC2\xAC" "N") == utf8(u8"京"), "an escape saved in UTF-8");
+    check(decode_readable_escapes("\x10\xC2\xAC" "N") == utf8(u8"\uACC2N"), "the same bytes in a Windows-1252 file");
+    check(decode_utf8_escapes("\x10\xE2\x80\x94" "N b") == utf8(u8"\u4E97 b"), "a byte of 0x80 to 0x9F");
+    check(decode_utf8_escapes(utf8(u8"Göta \x10\x2D\x4E")) == utf8(u8"Göta 中"), "an escape of ASCII bytes");
+    check(!decode_utf8_escapes("\x10\xAC" "N") && !decode_utf8_escapes("\x10\xC2\xAC"),
+          "a byte that is not UTF-8 and a cut escape");
+    check(decode_utf8_escapes(utf8(u8"北京")) == utf8(u8"北京"), "UTF-8 without escapes");
+    using unicode_patch::set_signed_lexer, unicode_patch::signed_lexer;
+    int lexers[18]{};
+    check(!signed_lexer(&lexers[0]) && !signed_lexer(nullptr), "a file not seen");
+    set_signed_lexer(&lexers[0], true);
+    set_signed_lexer(&lexers[1], false);
+    check(signed_lexer(&lexers[0]) && !signed_lexer(&lexers[1]), "a file in a file");
+    set_signed_lexer(&lexers[0], false);
+    check(!signed_lexer(&lexers[0]), "a later file at the same address");
+    for (int& lexer : lexers) set_signed_lexer(&lexer, true);
+    check(signed_lexer(&lexers[17]) && signed_lexer(&lexers[2]) && !signed_lexer(&lexers[1]), "the oldest gives way");
+    const auto tokens = unicode_patch::lexer_counts().script;
+    unicode_patch::count_utf8_token();
+    check(unicode_patch::lexer_counts().script == tokens + 1, "such a token is counted");
+
     // A token's rejection, which the original reports through the same diagnostic, is not
     // a localisation value's.
     eu4unicode::legacy_import_diagnostic("common/test.txt", 3, "script token", 0, "truncated legacy escape");

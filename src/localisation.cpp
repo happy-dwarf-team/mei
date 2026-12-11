@@ -1,6 +1,7 @@
 #include "localisation.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <format>
 #include <optional>
@@ -233,10 +234,37 @@ std::string decode_readable_escapes(std::string_view text) {
     return result;
 }
 
+std::optional<std::string> decode_utf8_escapes(std::string_view text) {
+    auto decoded = eu4unicode::decode_legacy_text(text, eu4unicode::LegacyPayload::cp1252_in_utf8);
+    if (decoded.error != eu4unicode::LegacyError::none) return std::nullopt;
+    return std::move(decoded.text);
+}
+
+namespace {
+
+// More than the game nests; the oldest gives way.
+thread_local std::array<const void*, 16> t_signed_lexers{};
+thread_local std::size_t t_next_lexer = 0;
+std::atomic<std::uint64_t> g_utf8_tokens{0};
+
+}  // namespace
+
+void set_signed_lexer(const void* lexer, bool has_signature) noexcept {
+    // A lexer of an earlier file can have been at the same address.
+    std::replace(t_signed_lexers.begin(), t_signed_lexers.end(), lexer, static_cast<const void*>(nullptr));
+    if (has_signature) t_signed_lexers[t_next_lexer++ % t_signed_lexers.size()] = lexer;
+}
+
+bool signed_lexer(const void* lexer) noexcept {
+    return lexer && std::find(t_signed_lexers.begin(), t_signed_lexers.end(), lexer) != t_signed_lexers.end();
+}
+
+void count_utf8_token() noexcept { g_utf8_tokens.fetch_add(1, std::memory_order_relaxed); }
+
 LexerCounts lexer_counts() noexcept {
     const auto legacy = eu4unicode::legacy_import_counts();
     const auto values = g_rejected_values.load(std::memory_order_relaxed);
-    return {legacy.script, legacy.binary, legacy.rejected - std::min(legacy.rejected, values)};
+    return {legacy.script + g_utf8_tokens.load(std::memory_order_relaxed), legacy.binary, legacy.rejected - std::min(legacy.rejected, values)};
 }
 
 std::string lexer_summary() {
