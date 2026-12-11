@@ -147,6 +147,28 @@ bool page_holds(void* const* table, std::uint32_t scalar) noexcept {
     }
 }
 
+bool page_has_set(std::string_view page) noexcept {
+    try {
+        std::shared_lock lock(g_mutex);
+        const auto found = g_pages.find(std::string(page));
+        return found != g_pages.end() && !found->second.expired();
+    } catch (...) {
+        return false;
+    }
+}
+
+bool share_page_set(void* const* table, std::string_view page) noexcept {
+    if (!table) return false;
+    try {
+        std::unique_lock lock(g_mutex);
+        const auto found = g_pages.find(std::string(page));
+        const auto set = found == g_pages.end() ? nullptr : found->second.lock();
+        return set && font_of(table, page).set == set;
+    } catch (...) {
+        return false;
+    }
+}
+
 void bind_glyph_font(void* const* table) noexcept {
     if (!table || !table[0x41]) return;
     try {

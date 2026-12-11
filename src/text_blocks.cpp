@@ -15,6 +15,7 @@
 
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <format>
@@ -26,6 +27,7 @@
 
 #include "engine_string.hpp"
 #include "formatted_text.hpp"
+#include "font_files.hpp"
 #include "fonts.hpp"
 #include "glyph_pages.hpp"
 #include "glyph_sets.hpp"
@@ -813,11 +815,65 @@ void font_store(Cpu& c) noexcept {
     if (id == 0x41) bind_glyph_font(reinterpret_cast<void* const*>(table));
 }
 
+// The font files read so far, for the fonts that read them again, and what that took.
+FontFiles g_font_files;
+std::atomic<std::uint64_t> g_files_read{0}, g_files_given{0};
+std::atomic<std::int64_t> g_read_time{0}, g_give_time{0};  // microseconds
+
 anvil::HookOf<sym::destroy_font_table> g_destroy_font;
 
 void destroy_font_table(void* table) noexcept {
+    g_font_files.forget(static_cast<std::byte*>(table) - 0x120);
     release_glyph_font(static_cast<void* const*>(table));
     g_destroy_font.next(table);
+}
+
+// The game's reader of a font's file (font_files.hpp): a font whose file an earlier one read gets
+// what that one got, instead of a read of its own.
+anvil::HookOf<sym::read_font_file> g_read_font_file;
+
+bool give_kept_file(const std::string& key, std::string_view page, std::uintptr_t font) {
+    const auto file = g_font_files.find(key);
+    if (!file) return false;
+    auto* const table = reinterpret_cast<void* const*>(font + 0x120);
+    if (file->wide && !share_page_set(table, page)) return false;
+    give_font_file(*file, reinterpret_cast<void*>(font), g.engine_new);
+    bind_glyph_font(table);
+    return true;
+}
+
+void read_font_file(void* font) noexcept {
+    const auto started = std::chrono::steady_clock::now();
+    const auto since = [started] {
+        return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - started).count();
+    };
+    const auto address = reinterpret_cast<std::uintptr_t>(font);
+    std::string page, key;
+    try {
+        // Which of the page's two files the game reads depends on the UI scale.
+        if (const auto context = at<std::uintptr_t>(address + 0x48); context && font_is_empty(font)) {
+            page = page_key(address);
+            key = std::format("{}\n{:08x}", page, at<std::uint32_t>(context + 0x32600));
+            if (give_kept_file(key, page, address)) {
+                g_files_given.fetch_add(1, std::memory_order_relaxed);
+                g_give_time.fetch_add(since(), std::memory_order_relaxed);
+                return;
+            }
+        }
+    } catch (...) {
+        key.clear();
+    }
+    g_read_font_file.next(font);
+    g_files_read.fetch_add(1, std::memory_order_relaxed);
+    g_read_time.fetch_add(since(), std::memory_order_relaxed);
+    if (key.empty()) return;
+    try {
+        if (auto file = take_font_file(font)) {
+            file->wide = page_has_set(page);
+            g_font_files.keep(key, font, std::move(*file));
+        }
+    } catch (...) {
+    }
 }
 
 // A font whose file has no glyphs (one of Mei's, stage 2) gets its 256 from its page's source,
@@ -903,13 +959,14 @@ std::size_t load_font_loader(anvil::Host& host, std::vector<anvil::Change>& chan
     changes.push_back(host.replace_block(sym::font_allocate_block, font_allocate));
     changes.push_back(host.replace_block(sym::font_store_block, font_store));
     host.hook(g_destroy_font, sym::destroy_font_table, destroy_font_table);
+    host.hook(g_read_font_file, sym::read_font_file, read_font_file);
     g_system_glyphs = system_glyphs && load_glyph_pages(host);
     // Mei's fonts have no glyphs of their own: without run-time glyphs the game keeps its fonts.
     g_redirect = redirect && g_system_glyphs && load_font_redirect(host, mod_fonts);
     // Stage 3: Mei's interface fonts drawn as dense as the UI scale, a texel to a pixel.
     if (g_redirect) load_sharp_text(host, changes);
     host.hook(g_load_font, sym::load_font_atlas, load_font);
-    return changes.size() - start + 2 + (g_system_glyphs ? 2 : 0);
+    return changes.size() - start + 3 + (g_system_glyphs ? 2 : 0);
 }
 
 std::size_t load_map_blocks(anvil::Host& host, std::vector<anvil::Change>& changes) {
@@ -953,8 +1010,9 @@ std::size_t load_map_name_size(anvil::Host& host, std::vector<anvil::Change>& ch
 std::string font_loader_summary() {
     const auto usage = glyph_set_usage();
     return std::format("font loader: {} glyphs above U+00FF on {} pages ({} KiB) for {} fonts, {} of them sharing an "
-                       "earlier font's page",
-                       usage.glyphs, usage.pages, usage.bytes / 1024, usage.fonts, usage.shared);
+                       "earlier font's page; {} font files read in {} ms, {} fonts given an earlier font's in {} ms",
+                       usage.glyphs, usage.pages, usage.bytes / 1024, usage.fonts, usage.shared, g_files_read.load(),
+                       g_read_time.load() / 1000, g_files_given.load(), g_give_time.load() / 1000);
 }
 
 std::size_t load_text_blocks(anvil::Host& host, std::vector<anvil::Change>& changes) {
