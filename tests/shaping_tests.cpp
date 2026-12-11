@@ -182,19 +182,15 @@ void devanagari() {
     check(twice.has_value(), "two words with a mark at the end");
     if (!twice) return;
     std::vector<std::vector<std::uint16_t>> words(1);
-    for (const auto& token : page.lines(*twice).front()) {
+    const auto drawn = page.lines(*twice).front();
+    for (const auto& token : drawn) {
         if (token.ink.family.empty())
             words.emplace_back();
         else
             words.back().push_back(token.ink.glyph);
         check(token.advance >= 0, "the pen does not go back");
     }
-    const bool together = words.size() == 2 && words[0] == words[1];
-    check(together, "a mark stays with its word");
-    if (!together)
-        for (const auto& token : page.lines(*twice).front())
-            std::printf("  %s glyph %u shift %d drop %d advance %d\n", token.ink.family.c_str(), token.ink.glyph,
-                        token.shift, token.drop, token.advance);
+    check(words.size() == 2 && words[0] == words[1], "a mark stays with its word");
 }
 
 void cut_names() {
@@ -215,7 +211,8 @@ void words() {
     check(shaped.has_value(), "a word of 100 letters");
     if (!shaped) return;
     std::size_t run = 0, longest = 0;
-    for (const auto& token : page.lines(*shaped).front()) {
+    const auto drawn = page.lines(*shaped).front();
+    for (const auto& token : drawn) {
         run = token.ink.family.empty() ? 0 : run + 4;
         longest = std::max(longest, run);
     }
