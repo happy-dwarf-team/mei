@@ -22,7 +22,7 @@ std::size_t load_map_blocks(anvil::Host& host, std::vector<anvil::Change>& chang
 std::size_t load_map_name_size(anvil::Host& host, std::vector<anvil::Change>& changes, int percent);
 
 // The font loader keeps glyphs above U+00FF (limit, 3 blocks, the font
-// destructor hook, the loader's entry); with `system_glyphs` a character no font has is drawn
+// destructor hook, the loader's entry, its file reader); with `system_glyphs` a character no font has is drawn
 // from a system font onto the font's page (glyph_pages.hpp); with `redirect` as well, Mei's fonts,
 // drawn the same way, take the place of the game's (fonts.cpp), and with `mod_fonts` of a
 // translation mod's too. Returns how many changes.

@@ -29,6 +29,7 @@ int text_drawing_tests();  // text_drawing_tests.cpp: its failures
 int cjk_format_tests();    // cjk_format_tests.cpp: its failures
 int settings_notes_tests(); // settings_notes_tests.cpp: its failures
 int glyph_sets_tests();     // glyph_sets_tests.cpp: its failures
+int font_files_tests();     // font_files_tests.cpp: its failures
 int glyph_cells_tests();    // glyph_cells_tests.cpp: its failures
 int short_names_tests();    // short_names_tests.cpp: its failures
 int one_line_text_tests();  // one_line_text_tests.cpp: its failures
@@ -193,6 +194,7 @@ int main() {
     g_failures += name_order_tests();
     g_failures += settings_notes_tests();
     g_failures += glyph_sets_tests();
+    g_failures += font_files_tests();
     g_failures += glyph_cells_tests();
     g_failures += short_names_tests();
     g_failures += one_line_text_tests();

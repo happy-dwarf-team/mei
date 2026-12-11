@@ -120,8 +120,9 @@ target_compile_features(port_text_drawing PUBLIC cxx_std_20)
 target_link_libraries(port_text_drawing PUBLIC formatted_text)
 target_compile_options(port_text_drawing PRIVATE /W4 /utf-8 /EHsc)
 
-# The glyphs above U+00FF of the game's fonts, one set per font page, shared with port_tests.
-add_library(port_glyph_sets STATIC src/glyph_sets.cpp)
+# The glyphs above U+00FF of the game's fonts, one set per font page, and the font files read once,
+# shared with port_tests.
+add_library(port_glyph_sets STATIC src/glyph_sets.cpp src/font_files.cpp)
 target_include_directories(port_glyph_sets PUBLIC src)
 target_compile_features(port_glyph_sets PUBLIC cxx_std_20)
 target_link_libraries(port_glyph_sets PUBLIC glyph_registry)
@@ -208,7 +209,7 @@ endforeach()
 # This plugin's own glue: the detours pick the same callers as the original, the
 # localisation import keeps the game's text in UTF-8, and the text blocks decode it.
 add_executable(port_tests tests/port_tests.cpp tests/localisation_tests.cpp tests/text_drawing_tests.cpp
-    tests/cjk_format_tests.cpp tests/settings_notes_tests.cpp tests/glyph_sets_tests.cpp tests/glyph_cells_tests.cpp
+    tests/cjk_format_tests.cpp tests/settings_notes_tests.cpp tests/glyph_sets_tests.cpp tests/font_files_tests.cpp tests/glyph_cells_tests.cpp
     tests/short_names_tests.cpp tests/one_line_text_tests.cpp
     tests/achievements_tests.cpp tests/name_order_tests.cpp tests/text_pixels_tests.cpp
     tests/map_field_tests.cpp tests/ime_window_tests.cpp)

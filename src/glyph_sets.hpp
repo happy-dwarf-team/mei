@@ -76,6 +76,10 @@ NativeGlyph* allocate_glyph(void* const* table, std::string_view page, std::uint
 // After allocate_glyph gave null: the font's page was read before (by an earlier font, or by this
 // one), so its set already answers for `scalar`, and the line is no error.
 bool page_holds(void* const* table, std::uint32_t scalar) noexcept;
+// Whether the page has a set now.
+bool page_has_set(std::string_view page) noexcept;
+// The font shares the page's set without reading its file (font_files.hpp); false when it has none.
+bool share_page_set(void* const* table, std::string_view page) noexcept;
 // After the loader stored the font's 'A': the font is known by that glyph from now on.
 void bind_glyph_font(void* const* table) noexcept;
 // After the font's load: its set, if it filled one, becomes sorted and read-only.

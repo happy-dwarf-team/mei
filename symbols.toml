@@ -1577,6 +1577,16 @@ memory = "code"
 signature = "void (void* widget, void* text, void* rows)"
 note = "splits an editor's text into rows at its width, or only at line feeds when the byte at +0xDA is not 0; the plugin sets that byte for a field of one row"
 
+[symbol.read_font_file]
+sha256 = "3809CC6FA5DB8820E78D3AA52104CAEDC48A97138345CC36135FAE2E618237D5"
+size = 17
+build."eu4-1.37.5-steam-win64" = { rva = 0x1595570 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x158C090 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x158C090 }
+memory = "code"
+signature = "void (void* font)"
+note = "reads a font's .fnt file into it, for load_font_atlas: the line height (+0x960) and base (+0x964), the 256 glyph records (+0x120) and the kerning pairs (+0x920); the plugin gives a font the result of an earlier font that read the same file"
+
 [symbol.unit_short_name]
 sha256 = "2FEFE4350FA6D1B2C20BC188E3E913B99C88A721AF458CBC721C562BA334111D"
 size = 16

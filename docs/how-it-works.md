@@ -221,6 +221,12 @@ The game's font loader drops every glyph above U+00FF (`font_codepoint_limit`), 
   the others skip their copies. The Simplified Chinese mod loads 6 files into 46 fonts, and Mei's
   fonts 5 into 47. Once its font has loaded (`load_font_atlas`) a set is a sorted array, 20 bytes
   a glyph; `destroy_font_table` releases a font, and the set goes with the page's last font;
+- a file is read once: the game reads a font's whole `.fnt` again for every font that uses it (up
+  to 21,563 lines in that mod), so the hook on that reader (`read_font_file`, `src/font_files.cpp`)
+  keeps what the first font got, and a later font of the same file, paths and UI scale gets a copy:
+  the line height, the base and its own records of the 256 glyphs. A file with kerning pairs (the
+  game's own small ones) is still read every time, and a kept result goes with the font that read
+  it. An error in a file is logged once instead of once a font;
 - the texture file limit goes from 16 to 64 MiB (`texture_file_limit`): EU4DLL translation packs
   have larger textures.
 

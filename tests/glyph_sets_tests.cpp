@@ -56,6 +56,14 @@ void sharing() {
 
     check(!read_line(second, page, 0x4E2D, 99), "a later font of the page skips its line");
     check(!read_line(second, page, 0x4E00, 99), "every line");
+    Table third;
+    check(!share_page_set(third.get(), "gfx/fonts/unread\n") && !page_has_set("gfx/fonts/unread\n"),
+          "a page no font read has no set to share");
+    check(page_has_set(page) && share_page_set(third.get(), page), "a font shares a page's set without reading its file");
+    third.store_a();
+    bind_glyph_font(third.get());
+    check(find_glyph(third.get(), 0x56FD) == find_glyph(first.get(), 0x56FD), "and finds its glyphs");
+    release_glyph_font(third.get());
     check(page_holds(second.get(), 0x4E2D) && page_holds(second.get(), 0x4E00), "without an error in the game's log");
     check(!page_holds(second.get(), 0xD800) && !page_holds(second.get(), 0x110000),
           "but a line that is no character is one");

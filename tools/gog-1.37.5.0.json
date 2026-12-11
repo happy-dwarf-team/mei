@@ -160,6 +160,7 @@
   "list_measure_return": "0x15963B5",
   "list_plain_entry": "0x1596369",
   "load_font_atlas": "0x158BEE0",
+  "read_font_file": "0x158C090",
   "lobby_chat_insert_call_83eadb": "0x83DE3B",
   "lower_ascii_text": "0x1547310",
   "main_copy_block": "0x15900D0",
