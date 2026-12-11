@@ -176,10 +176,14 @@ std::uintptr_t g_country_gap_skip = 0;
 thread_local bool t_country_shaped = false;
 
 // 0xFD5B70, once the label's text is in upper case: the text at [rbp+0xb0], the font at +0x30 of
-// [rbp+0x240].
+// [rbp+0x240]. The game keeps 45 bytes of a name, which may end inside a character.
 void country_text(Cpu& c) noexcept {
     auto* const source = reinterpret_cast<EngineString*>(c.rbp + 0xB0);
     auto* const font = at<void*>(at<std::uintptr_t>(c.rbp + 0x240) + 0x30);
+    if (const auto whole = whole_characters(view(*source)); whole.size() < source->size) {
+        const std::string kept(whole);
+        g_assign(source, kept.data(), kept.size());
+    }
     const auto* text = shaped_source(font, source, 0.0f, false, ShapedUse::map);
     t_country_shaped = text != source;
     if (t_country_shaped) g_assign(source, text->data(), text->size);
@@ -242,7 +246,7 @@ std::shared_ptr<const eu4unicode::ShapedParagraph> shaped_line(void* font, std::
     try {
         const auto address = reinterpret_cast<std::uintptr_t>(font);
         scale = at<float>(address + kScale);
-        const auto em = static_cast<int>(std::lround(shaped_em(reinterpret_cast<void* const*>(address + kTable))));
+        const auto em = shaped_size(text, shaped_em(reinterpret_cast<void* const*>(address + kTable)));
         if (em < 1 || !std::isfinite(scale) || scale <= 0) return {};
         if (last.em != em || last.text != text) {
             last = {};

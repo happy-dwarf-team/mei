@@ -37,7 +37,8 @@ bool may_need_shaping(std::string_view text) noexcept {
 }
 
 struct Item {
-    float x = 0;  // along the line, in whole pixels for a glyph
+    float at = 0;  // the pen along the line; a mark's is that of the letter's end
+    float x = 0;   // where it is drawn, in whole pixels for a glyph
     ShapeToken token;
     const eu4unicode::GlyphRun* run = nullptr;  // a glyph; null for a space and an icon
     const eu4unicode::ParagraphIcon* icon = nullptr;
@@ -107,6 +108,7 @@ std::vector<std::vector<Item>> lines_of(const eu4unicode::ShapedParagraph& parag
             const auto quarters = static_cast<long>(std::floor(origin * 4.0f + 0.5f));
             const auto phase = static_cast<std::uint8_t>(((quarters % 4) + 4) % 4);
             Item item;
+            item.at = rtl ? run.baseline_x - pen : run.baseline_x + before;
             item.x = static_cast<float>((quarters - phase) / 4);
             item.style = run.style;
             if (!space[i]) {
@@ -119,14 +121,15 @@ std::vector<std::vector<Item>> lines_of(const eu4unicode::ShapedParagraph& parag
     }
     for (const auto& object : paragraph.objects()) {
         Item item;
-        item.x = object.x;
+        item.at = item.x = object.x;
         item.icon = &paragraph.content().icons().at(object.id);
         item.style = object.style;
         // An icon stands on the line its box starts at.
         result.at(line_at(object.y + object.height / 2)).push_back(std::move(item));
     }
+    // By the pen: a mark may be drawn beyond the space after its letter, which ends the game's word.
     for (auto& items : result)
-        std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.x < b.x; });
+        std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.at < b.at; });
     return result;
 }
 
@@ -136,12 +139,47 @@ bool needs_shaping(std::string_view text, bool formatted) noexcept {
     return may_need_shaping(text) && eu4unicode::needs_native_paragraph_shaping(text, formatted);
 }
 
+int shaped_size(std::string_view text, float em) noexcept {
+    bool tall = false;
+    for (std::size_t i = 0; i < text.size() && !tall;) {
+        const auto scalar = eu4unicode::decode(text.substr(i));
+        const auto value = scalar.valid ? static_cast<std::uint32_t>(scalar.value) : 0;
+        tall = (value >= 0x0900 && value <= 0x0DFF) || (value >= 0x0F00 && value <= 0x109F) ||
+               (value >= 0x1780 && value <= 0x17FF);
+        i += std::max<std::size_t>(scalar.bytes, 1);
+    }
+    return static_cast<int>(std::lround(tall ? em * 7 / 8 : em));
+}
+
+std::string_view whole_characters(std::string_view text) noexcept {
+    std::size_t end = 0;
+    bool wide = false;
+    while (end < text.size()) {
+        const auto scalar = eu4unicode::decode(text.substr(end));
+        if (!scalar.valid) break;
+        wide = wide || scalar.bytes > 1;
+        end += scalar.bytes;
+    }
+    // Only a character's first bytes may be left, after others of UTF-8.
+    const auto rest = text.substr(end);
+    if (rest.empty() || !wide || rest.size() > 3) return text;
+    const auto lead = static_cast<unsigned char>(rest.front());
+    const std::size_t expected = lead >= 0xC2 && lead <= 0xDF   ? 2
+                                 : lead >= 0xE0 && lead <= 0xEF ? 3
+                                 : lead >= 0xF0 && lead <= 0xF4 ? 4
+                                                                : 0;
+    if (rest.size() >= expected) return text;
+    for (const char byte : rest.substr(1))
+        if ((static_cast<unsigned char>(byte) & 0xC0) != 0x80) return text;
+    return text.substr(0, end);
+}
+
 std::optional<std::string> shape_text(std::string_view text, const ShapeRequest& request, const InlineMetrics& metrics,
                                       const TokenSource& tokens) noexcept {
     try {
         if (!(request.scale > 0) || !(request.em >= 1) || request.em > 512 || !(request.width >= 0)) return std::nullopt;
         if (request.map && text.find_first_of("\r\n") != std::string_view::npos) return std::nullopt;
-        const auto size = static_cast<int>(std::lround(request.em));
+        const int size = request.map ? static_cast<int>(std::lround(request.em)) : shaped_size(text, request.em);
         const auto content = std::make_shared<const eu4unicode::ParagraphText>(
             text, request.formatted, metrics.icon, eu4unicode::ParagraphText::ColorLookup{},
             [&](std::string_view) { return metrics.flag ? metrics.flag() : -1.0f; },
@@ -150,7 +188,7 @@ std::optional<std::string> shape_text(std::string_view text, const ShapeRequest&
             std::make_unique<eu4unicode::ShapedParagraph>(text, size, kNoWrap, false, nullptr, content);
         // A text as wide as its box, which is how the game sizes many of them, stays on its line; one
         // that wraps leaves a pixel for the whole pixels its glyphs stand at.
-        if (request.width > 0 && paragraph->metrics().width > request.width + 0.5f)
+        if (request.width > 0 && std::ceil(paragraph->metrics().width) > request.width + 0.5f / request.scale)
             paragraph = std::make_unique<eu4unicode::ShapedParagraph>(text, size, std::max(request.width - 1.0f, 1.0f),
                                                                       true, nullptr, content);
         if (paragraph->missing_glyphs()) return std::nullopt;
@@ -164,11 +202,11 @@ std::optional<std::string> shape_text(std::string_view text, const ShapeRequest&
             auto& row = items[line];
             ends[line] = lines[line].width;
             const auto blank = [](const Item& item) { return !item.run && !item.icon; };
-            if (!row.empty() && row.front().x < 0) ends[line] += row.front().x;
+            if (!row.empty() && row.front().at < 0) ends[line] += row.front().at;
             if (line + 1 == lines.size() || lines[line].newline_length) continue;
-            while (!row.empty() && row.front().x < 0 && blank(row.front())) row.erase(row.begin());
+            while (!row.empty() && row.front().at < 0 && blank(row.front())) row.erase(row.begin());
             while (!row.empty() && blank(row.back())) {
-                ends[line] = std::min(ends[line], row.back().x);
+                ends[line] = std::min(ends[line], row.back().at);
                 row.pop_back();
             }
         }
@@ -224,7 +262,7 @@ std::optional<std::string> shape_text(std::string_view text, const ShapeRequest&
                 }
                 auto token = item.token;
                 token.shift = to_int16(std::round(pad + item.x - pen));
-                const float end = i + 1 < row.size() ? std::round(row[i + 1].x) : std::ceil(ends[line]);
+                const float end = i + 1 < row.size() ? std::round(row[i + 1].at) : std::ceil(ends[line]);
                 token.advance = to_int16(std::round(pad + end - pen));
                 pen += token.advance;
                 if (!item.run) token.shift = 0;

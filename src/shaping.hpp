@@ -74,6 +74,13 @@ struct ShapeRequest {
     bool map = false;    // a map name: one line, whose glyphs the game sets along a curve
 };
 
+// The size `text` is laid out at in a font of size `em`: a little smaller for the scripts whose marks
+// above and below a letter reach into the lines next to it, which the game sets an em apart.
+int shaped_size(std::string_view text, float em) noexcept;
+
+// `text` without the first bytes of a character at its end, as a cut by bytes leaves them.
+std::string_view whole_characters(std::string_view text) noexcept;
+
 // The text to draw in place of `text`: private characters, the game's colour codes and icons, and
 // line feeds. Nothing when a font has no glyph for a character, the text has a command the layout
 // does not know, or `tokens` gives nothing.

@@ -176,6 +176,30 @@ void devanagari() {
     check(line.size() == 2 && line[1].ink.glyph == ka && line[0].ink.glyph != ka, "a vowel sign goes before its consonant");
     const auto conjunct = page.shape(u8(u8"क्ष"));
     check(conjunct && page.lines(*conjunct).front().size() < 3, "consonants join into one sign");
+
+    // A mark after the last letter of a word, drawn to its right, stays before the space.
+    const auto twice = page.shape(u8(u8"नहीं नहीं"));
+    check(twice.has_value(), "two words with a mark at the end");
+    if (!twice) return;
+    std::vector<std::vector<std::uint16_t>> words(1);
+    for (const auto& token : page.lines(*twice).front()) {
+        if (token.ink.family.empty())
+            words.emplace_back();
+        else
+            words.back().push_back(token.ink.glyph);
+        check(token.advance >= 0, "the pen does not go back");
+    }
+    check(words.size() == 2 && words[0] == words[1], "a mark stays with its word");
+}
+
+void cut_names() {
+    const std::string name = u8(u8"اللي");
+    check(whole_characters(name) == name, "a whole name stays");
+    check(whole_characters(name + "\xD8") == name, "a character's first byte goes");
+    check(whole_characters(u8(u8"中文") + "\xE5\x9B") == u8(u8"中文"), "or its first two");
+    check(whole_characters("Caf\xE9") == "Caf\xE9", "a Windows-1252 letter stays");
+    check(whole_characters("\xC4\xD6") == "\xC4\xD6" && whole_characters("").empty(), "and several");
+    check(shaped_size(u8(u8"हिन्दी"), 16) == 14 && shaped_size(u8(u8"سلام"), 16) == 16, "Devanagari is a little smaller");
 }
 
 void words() {
@@ -281,6 +305,7 @@ int shaping_tests() {
     arabic();
     wrapping();
     devanagari();
+    cut_names();
     words();
     on_a_page();
     languages();

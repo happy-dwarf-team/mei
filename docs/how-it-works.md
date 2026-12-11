@@ -198,7 +198,8 @@ another way (`src/shaping.hpp`, `src/shaped_text.hpp`):
   so that joined letters meet), and the pen's way to the next one. The original's pictures of whole
   runs fill its pages with every new text.
 - **The lines.** A text as wide as its box or narrower keeps its lines, and a wider one wraps at the box's width. Lines
-  of a paragraph that reads from the right end at the same place on the right.
+  of a paragraph that reads from the right end at the same place on the right. The game sets lines
+  as far apart as the font is tall, so Devanagari and the scripts like it are laid out an eighth smaller.
 - **Which texts.** One look at the bytes tells most texts apart: Latin, Greek and Cyrillic letters,
   Chinese, Japanese and Korean are never laid out. A text with a command the layout does not know, or
   with a character no font has, is drawn as before.
@@ -208,7 +209,7 @@ another way (`src/shaping.hpp`, `src/shaped_text.hpp`):
 | main text `0x15988E0`, button text `0x1596660`, popup text `0x159C600` | the block where each takes its text |
 | the widths and heights of texts `0x159B7C0`, `0x159B470` | hooks: those of the text that is drawn |
 | the map name fit `0x159E510` | its first block, which Mei replaces anyway |
-| country names `0xFD5B70`, province names `0xFD7200` | the block before the label is built; a shaped country name keeps its letters together instead of spreading them along its territory |
+| country names `0xFD5B70`, province names `0xFD7200` | the block before the label is built; a shaped country name keeps its letters together instead of spreading them along its territory. Of any name the game keeps 45 bytes, and a character cut there is left out |
 | a text field of one row | the caret, a click and the arrow keys go where the letters are on the screen (`src/one_line_fields.cpp`); in a field of several rows they go as in other text |
 
 A translation of which at least 100 values are in such a script takes Mei's fonts, as a Chinese one
