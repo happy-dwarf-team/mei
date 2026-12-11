@@ -121,6 +121,8 @@ SIGNATURES = {
     "import_legacy_localization": "void (const void* key, const void* value, int version, int unused, const void* context)",
     "parse_utf8_yaml": "void (void* file, const void* input, const char* name, void* language, void* key, void* context)",
     "destroy_font_table": "void (void* table)",
+    "measure_paragraph_text": "int (void* font, const char* text, int length, bool formatted)",
+    "measure_paragraph_height": "int (void* font, const void* text, int width, int height, const int* margin, bool formatted)",
     "consume_editor_commit": "bool (void* callback, const char* character)",
     "insert_editor_commit": "void (void* widget, const void* text)",
     "editor_key": "bool (void* widget, const void* event)",

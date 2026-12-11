@@ -20,6 +20,7 @@ ParseYaml g_parse_yaml = nullptr;
 ImportWarning g_warn = nullptr;
 RegisterText g_register = nullptr;
 std::atomic<std::uint64_t> g_values{0}, g_signed_files{0}, g_logged{0}, g_rejected_values{0}, g_cjk{0};
+std::atomic<std::uint64_t> g_arabic{0}, g_hebrew{0}, g_devanagari{0}, g_joined{0};
 std::atomic<std::uint64_t> g_kana{0}, g_hangul{0}, g_simplified{0}, g_traditional{0};
 
 // Every value the import stores, in UTF-8: counted when it has CJK characters.
@@ -32,6 +33,14 @@ void register_counted(void* collection, const char* key, const char* value, int 
         if (counts.hangul) g_hangul.fetch_add(1, std::memory_order_relaxed);
         if (counts.simplified) g_simplified.fetch_add(1, std::memory_order_relaxed);
         if (counts.traditional) g_traditional.fetch_add(1, std::memory_order_relaxed);
+    }
+    if (value && has_joined(value)) {
+        g_joined.fetch_add(1, std::memory_order_relaxed);
+        LanguageCounts counts;
+        count_language(value, counts);
+        if (counts.arabic) g_arabic.fetch_add(1, std::memory_order_relaxed);
+        if (counts.hebrew) g_hebrew.fetch_add(1, std::memory_order_relaxed);
+        if (counts.devanagari) g_devanagari.fetch_add(1, std::memory_order_relaxed);
     }
     g_register(collection, key, value, line, version, replace);
 }
@@ -97,7 +106,31 @@ LocalisationCounts localisation_counts() noexcept {
     const auto legacy = eu4unicode::legacy_import_counts();
     return {g_values.load(std::memory_order_relaxed), legacy.localization,
             g_rejected_values.load(std::memory_order_relaxed), g_signed_files.load(std::memory_order_relaxed),
-            g_cjk.load(std::memory_order_relaxed)};
+            g_cjk.load(std::memory_order_relaxed), g_joined.load(std::memory_order_relaxed)};
+}
+
+namespace {
+
+// Hebrew, Arabic, the scripts of India, Thai, Lao, Tibetan and Burmese; Khmer, Mongolian and their
+// neighbours; the presentation forms.
+constexpr bool joined_script(char32_t code) noexcept {
+    return (code >= 0x0590 && code <= 0x109F) || (code >= 0x1780 && code <= 0x1AFF) ||
+           (code >= 0x1B00 && code <= 0x1C7F) || (code >= 0xFB1D && code <= 0xFDFF) ||
+           (code >= 0xFE70 && code <= 0xFEFE);
+}
+
+}  // namespace
+
+bool has_joined(std::string_view utf8) noexcept {
+    for (std::size_t i = 0; i + 1 < utf8.size(); ++i) {
+        const auto lead = static_cast<unsigned char>(utf8[i]);
+        const auto next = static_cast<unsigned char>(utf8[i + 1]) & 0x3F;
+        if (lead >= 0xD6 && lead <= 0xDF && joined_script((lead & 0x1Fu) << 6 | next)) return true;
+        if ((lead == 0xE0 || lead == 0xE1 || lead == 0xEF) && i + 2 < utf8.size() &&
+            joined_script((lead & 0x0Fu) << 12 | next << 6 | (static_cast<unsigned char>(utf8[i + 2]) & 0x3Fu)))
+            return true;
+    }
+    return false;
 }
 
 bool has_cjk(std::string_view utf8) noexcept {
@@ -139,6 +172,7 @@ constexpr std::pair<char32_t, char32_t> kScriptPairs[] = {
 
 void count_language(std::string_view utf8, LanguageCounts& counts) noexcept {
     bool kana = false, hangul = false, simplified = false, traditional = false;
+    bool arabic = false, hebrew = false, devanagari = false, joined = false;
     for (std::size_t i = 0; i < utf8.size();) {
         const auto lead = static_cast<unsigned char>(utf8[i]);
         std::size_t length = lead < 0x80 ? 1 : lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
@@ -154,7 +188,15 @@ void count_language(std::string_view utf8, LanguageCounts& counts) noexcept {
         else if ((code >= 0xAC00 && code <= 0xD7A3) || (code >= 0x1100 && code <= 0x11FF) ||
                  (code >= 0x3130 && code <= 0x318F))
             hangul = true;
-        else if (code >= 0x4E00 && code <= 0x9FFF)
+        else if (joined_script(code)) {
+            joined = true;
+            if ((code >= 0x0600 && code <= 0x06FF) || (code >= 0x0750 && code <= 0x077F) || code >= 0xFB50)
+                arabic = true;
+            else if ((code >= 0x0590 && code <= 0x05FF) || (code >= 0xFB1D && code <= 0xFB4F))
+                hebrew = true;
+            else if (code >= 0x0900 && code <= 0x097F)
+                devanagari = true;
+        } else if (code >= 0x4E00 && code <= 0x9FFF)
             for (const auto& [s, t] : kScriptPairs) {
                 if (code == s) simplified = true;
                 if (code == t) traditional = true;
@@ -164,9 +206,19 @@ void count_language(std::string_view utf8, LanguageCounts& counts) noexcept {
     counts.hangul += hangul;
     counts.simplified += simplified;
     counts.traditional += traditional;
+    counts.arabic += arabic;
+    counts.hebrew += hebrew;
+    counts.devanagari += devanagari;
+    counts.joined += joined;
 }
 
 CjkLanguage pick_language(const LanguageCounts& counts, std::uint64_t cjk_values) noexcept {
+    if (counts.joined > cjk_values) {
+        if (counts.arabic * 2 > counts.joined) return CjkLanguage::arabic;
+        if (counts.hebrew * 2 > counts.joined) return CjkLanguage::hebrew;
+        if (counts.devanagari * 2 > counts.joined) return CjkLanguage::devanagari;
+        return CjkLanguage::joined;
+    }
     if (cjk_values && counts.hangul * 4 >= cjk_values) return CjkLanguage::korean;
     if (cjk_values && counts.kana * 4 >= cjk_values) return CjkLanguage::japanese;
     if (counts.traditional > counts.simplified) return CjkLanguage::traditional;
@@ -176,7 +228,11 @@ CjkLanguage pick_language(const LanguageCounts& counts, std::uint64_t cjk_values
 CjkLanguage translation_language() noexcept {
     const LanguageCounts counts{g_kana.load(std::memory_order_relaxed), g_hangul.load(std::memory_order_relaxed),
                                 g_simplified.load(std::memory_order_relaxed),
-                                g_traditional.load(std::memory_order_relaxed)};
+                                g_traditional.load(std::memory_order_relaxed),
+                                g_arabic.load(std::memory_order_relaxed),
+                                g_hebrew.load(std::memory_order_relaxed),
+                                g_devanagari.load(std::memory_order_relaxed),
+                                g_joined.load(std::memory_order_relaxed)};
     return pick_language(counts, g_cjk.load(std::memory_order_relaxed));
 }
 
@@ -185,11 +241,19 @@ const char* language_name(CjkLanguage language) noexcept {
     case CjkLanguage::traditional: return "Traditional Chinese";
     case CjkLanguage::japanese: return "Japanese";
     case CjkLanguage::korean: return "Korean";
+    case CjkLanguage::arabic: return "Arabic";
+    case CjkLanguage::hebrew: return "Hebrew";
+    case CjkLanguage::devanagari: return "Devanagari";
+    case CjkLanguage::joined: return "a joined script";
     default: return "Simplified Chinese";
     }
 }
 
 bool cjk_translation() noexcept { return g_cjk.load(std::memory_order_relaxed) >= kCjkTranslationValues; }
+
+bool drawn_translation() noexcept {
+    return cjk_translation() || g_joined.load(std::memory_order_relaxed) >= kCjkTranslationValues;
+}
 
 std::string localisation_summary() {
     const auto c = localisation_counts();

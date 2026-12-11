@@ -41,6 +41,7 @@ dates) and Mei's `tests/port_tests.cpp`, `tests/localisation_tests.cpp`,
 | 10 Dec | Steam 1.37.5 | [mei#111](https://github.com/happy-dwarf-team/mei/pull/111) and Mei 0.9.1; Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, Mei's fonts, the Russia 1719 save | [input methods](#input-methods) | Microsoft Pinyin and Microsoft's Japanese and Korean input methods compose at the caret and keep their keys |
 | 10 Dec | Steam 1.37.5 | [mei#134](https://github.com/happy-dwarf-team/mei/pull/134) and Mei 0.9.1; Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, an edited Russia 1719 save | [long names and the country history](#long-names-and-the-country-history) | an army's long name shows its beginning and scrolls with the caret; the history keeps a number whole |
 | 10 Dec | Steam 1.37.5 | [mei#132](https://github.com/happy-dwarf-team/mei/pull/132) and the `main` before it; Anvil 1.28.0; Tongs 0.38.0 | Chinese mods, Mei's fonts, an edited Russia 1719 save | [damaged and mixed names](#damaged-and-mixed-names) | a mixed-encoding name is edited by character; a damaged army name keeps its readable part |
+| 11 Dec | Steam 1.37.5 | [mei#138](https://github.com/happy-dwarf-team/mei/pull/138) and the `main` before it; Anvil 1.28.0; Tongs 0.38.0 | a test mod, an edited Russia 1719 save | [joined scripts](#joined-scripts) | Arabic, Hebrew, Devanagari and Thai drawn right in windows, buttons and map names; a field's caret follows the letters |
 
 Never tested: an input method with Anvil's overlay open, a multiplayer session, a Japanese
 translation mod (none for 1.37 on the Workshop), a text field of several rows, selecting with a
@@ -480,6 +481,30 @@ named by a whole EU4DLL escape (中), the word Guard and an escape cut short.
   61 units, were the same.
 - Not checked in the game: a save's file name in both encodings, and a damaged escape in anything but
   an army's name.
+
+## Joined scripts
+
+Steam 1.37.5, Anvil 1.28.0, Tongs 0.38.0, hidden check runs at 3440 × 1440, 11 Dec. A test mod holds
+five events and the names of countries in Arabic, Hebrew, Hindi and Thai, with colours, icons,
+numbers and Latin names among them; a copy of the Russia 1719 save holds names of armies and
+provinces in them.
+
+| Place | Before | [mei#138](https://github.com/happy-dwarf-team/mei/pull/138) |
+| --- | --- | --- |
+| An event's text, Arabic | loose letters, left to right | joined, right to left, lines aligned on the right |
+| The same, Hebrew | left to right | right to left, with the Latin name and the number left to right |
+| The same, Hindi | loose vowel signs and a visible virama | joined letters, signs in their places |
+| A button with an icon | loose letters, left to right | joined, with the icon among the words |
+| A button too long for its box | not compared | ends in "..." on the left |
+| A country's name on the map, Arabic | loose letters, left to right, `?` for a full page | joined, right to left, along the curve |
+| An army's name in its field | not compared | the caret, arrows, Home, End, typing and Backspace follow the letters |
+
+- A country's long name on the map is cut as before: the game keeps 45 bytes of it. The cut now falls
+  between two characters.
+- A selection over text of both directions is marked between the caret and the selection's start only;
+  all of it is selected.
+- Not checked in the game: Khmer, Tibetan, Myanmar and the other Indian scripts, GOG, and a whole
+  translation into one of these scripts (none for 1.37 is known).
 
 ## Cost of the lexer and the text field
 

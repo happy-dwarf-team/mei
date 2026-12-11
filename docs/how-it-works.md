@@ -37,6 +37,7 @@ that needs the author's agreement.
 | [Localisation import](#how-the-localisation-stays-utf-8) | `utf8_localization` | 2 hooks, 1 call |
 | [Script and save lexer](#how-scripts-and-saves-keep-eu4dll-names) | `utf8_scripts`, with `utf8_localization` | 5 hooks |
 | [Text drawing and line breaks](#how-text-is-drawn-and-wrapped) | with `utf8_localization` | 36 blocks, 3 line break blocks |
+| [Arabic, Hebrew, Devanagari and other joined scripts](#how-joined-scripts-are-drawn) | with `utf8_localization` and `system_glyphs` | 6 blocks, 2 hooks |
 | [Colour stripping](#how-colour-markers-are-stripped) | with `utf8_localization` | 1 hook |
 | [Unit names and idea labels](#how-short-names-are-cut) | with `utf8_localization` | 2 hooks |
 | [Font loader](#how-cjk-fonts-load) | with `utf8_localization` | the U+10FFFF limit, the 64 MiB texture limit, 3 blocks, 2 hooks, the glyph sets |
@@ -153,8 +154,7 @@ What a block does (`src/text_drawing.cpp`):
   [fonts](#how-cjk-fonts-load)). Otherwise it is drawn from the font's glyph at its Windows-1252
   byte (U+2013 at 0x96, where the game's fonts hold it), or as `?`, as the game shows it.
 - The index the game's code sees after a block (kerning) is always that byte, never above 0xFF. So
-  the original's blocks for its own glyphs (shaped paragraphs, atlas pages, kerning above U+00FF)
-  are not needed.
+  the original's blocks for its own glyphs (atlas pages, kerning above U+00FF) are not needed.
 - Text that is not UTF-8, such as Windows-1252 names from scripts and saves, stays one byte per
   glyph, so both encodings draw side by side.
 - The decoder is Mei's own. The original's throws a C++ exception on every byte that is not UTF-8,
@@ -179,6 +179,42 @@ Line breaks:
   rules allow a break (`row_end`, after EU4 Harmony's `fit_prefix`). The history's colour codes are
   single bytes, so its text is not valid UTF-8; the game still measures it.
 - Text without a character of three or more bytes keeps the game's breaks and costs nothing.
+
+## How joined scripts are drawn
+
+In Arabic, Hebrew, Devanagari, Thai and other scripts a letter's shape and place come from the
+letters around it, and Arabic and Hebrew are written from the right. A glyph per character, as the
+game draws text, gives loose letters in the wrong order. Mei lays such a text out as the original
+does (`shaped_paragraph.cpp`: DirectWrite shapes it, orders it and breaks its lines) but draws it in
+another way (`src/shaping.hpp`, `src/shaped_text.hpp`):
+
+- **A text in place of the text.** Where a routine of the game takes its text, Mei gives it another:
+  a private character (U+F0000 and up) for each glyph, in the order they stand on the line from left
+  to right, with the game's own colour codes and icons among them and a line feed where a line ends.
+  The game measures, aligns, colours and draws it as any text. The original keeps the text and
+  redraws each of its runs as one picture when the routine ends.
+- **The glyphs.** A private character is a record of the font page (`src/glyph_sets.cpp`): the glyph's
+  picture, which the page's source draws once for all texts with that glyph (to a quarter of a pixel,
+  so that joined letters meet), and the pen's way to the next one. The original's pictures of whole
+  runs fill its pages with every new text.
+- **The lines.** A text as wide as its box or narrower keeps its lines, and a wider one wraps at the box's width. Lines
+  of a paragraph that reads from the right end at the same place on the right. The game sets lines
+  as far apart as the font is tall, so Devanagari and the scripts like it are laid out an eighth smaller.
+- **Which texts.** One look at the bytes tells most texts apart: Latin, Greek and Cyrillic letters,
+  Chinese, Japanese and Korean are never laid out. A text with a command the layout does not know, or
+  with a character no font has, is drawn as before.
+
+| Place | What Mei changes |
+| --- | --- |
+| main text `0x15988E0`, button text `0x1596660`, popup text `0x159C600` | the block where each takes its text |
+| the widths and heights of texts `0x159B7C0`, `0x159B470` | hooks: those of the text that is drawn |
+| the map name fit `0x159E510` | its first block, which Mei replaces anyway |
+| country names `0xFD5B70`, province names `0xFD7200` | the block before the label is built; a shaped country name keeps its letters together instead of spreading them along its territory. Of any name the game keeps 45 bytes, and a character cut there is left out |
+| a text field of one row | the caret, a click and the arrow keys go where the letters are on the screen (`src/one_line_fields.cpp`); in a field of several rows they go as in other text |
+
+A translation of which at least 100 values are in such a script takes Mei's fonts, as a Chinese one
+does (`drawn_translation`, `src/localisation.hpp`); in the game's own fonts a word of such a text is drawn when
+the font's page has room ([below](#how-a-missing-character-is-drawn)).
 
 ## How colour markers are stripped
 
@@ -372,7 +408,7 @@ territory and rounded the scale to one of its steps, and `map_straight_scale_blo
 `0xFD7200`. At 100 neither is installed. The mesh grows, not the font: a mod's bitmap glyph above 100 is
 drawn larger and softer, and a name may run past its territory.
 
-The original's whole-label shaping, atlas page tags and kerning above U+00FF are not in Mei. Mei's
+The original's atlas page tags and kerning above U+00FF are not in Mei. Mei's
 map font (for Mapfont and tahoma_60) holds distance fields, which the map names' shader draws as black
 ink with an outline ([above](#how-a-missing-character-is-drawn)).
 
@@ -589,8 +625,8 @@ In the original's order, from the lab's analysis:
 2. **The IME**: the composition drawn inside the field, as the original does (Mei shows the IME's
    own windows at the caret), and how it works with Anvil's overlay, which also takes text input.
    After this the typed query is always UTF-8, and the Windows-1252 conversion of
-   `src/game_text.cpp` can go. The original's selection boxes, which only shaped paragraphs and
-   fields of several rows need, come with it.
+   `src/game_text.cpp` can go. The original's selection boxes, which a selection across text of both
+   directions and fields of several rows need, come with it.
 
 The mod registry fix decides which mods load and does not belong in Mei.
 

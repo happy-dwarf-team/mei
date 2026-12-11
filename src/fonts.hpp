@@ -1,6 +1,6 @@
 // Mei's fonts (fonts/README.md): the game's own fonts have no glyph above U+00FF, so where
-// the game would load one of them while a Chinese, Japanese or Korean translation is in use
-// (localisation.hpp, cjk_translation), the font loader takes Mei's font of the same size
+// the game would load one of them while a Chinese, Japanese or Korean translation, or one in a joined
+// script such as Arabic or Devanagari, is in use (localisation.hpp, drawn_translation), the font loader takes Mei's font of the same size
 // instead: a .fnt without glyphs whose page Mei draws from the system's fonts
 // (docs/run-time-glyphs.md, stage 2; glyph_pages.cpp). Without such a translation the game
 // keeps its own fonts, so English, French, German and Spanish look as without Mei. A font that

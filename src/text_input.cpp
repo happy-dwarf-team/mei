@@ -797,8 +797,11 @@ template <bool Right> void arrow(void* widget) noexcept {
     try {
         const auto view = eu4unicode::native_edit_view(widget);
         const auto offset = view.rows.offset({field_word(widget, kCaretRow), field_word(widget, kCaretColumn)});
+        const auto shaped = unicode_patch::one_line_arrow(widget, offset, Right);
         const auto target =
-            eu4unicode::plan_edit(view.text, offset, Right ? eu4unicode::EditKey::right : eu4unicode::EditKey::left).caret;
+            shaped ? *shaped
+                   : eu4unicode::plan_edit(view.text, offset, Right ? eu4unicode::EditKey::right : eu4unicode::EditKey::left)
+                         .caret;
         eu4unicode::native_edit_caret(widget, target);
         redraw(widget);
     } catch (...) {

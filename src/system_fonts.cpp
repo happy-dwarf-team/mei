@@ -119,21 +119,32 @@ const wchar_t* language_locale(CjkLanguage language) noexcept {
     case CjkLanguage::traditional: return L"zh-TW";
     case CjkLanguage::japanese: return L"ja-JP";
     case CjkLanguage::korean: return L"ko-KR";
+    case CjkLanguage::arabic: return L"ar-SA";
+    case CjkLanguage::hebrew: return L"he-IL";
+    case CjkLanguage::devanagari: return L"hi-IN";
+    case CjkLanguage::joined: return L"en-US";
     default: return L"zh-CN";
     }
 }
 
 FaceSource language_faces(CjkLanguage language) noexcept {
-    static constexpr std::array<std::array<const wchar_t*, 4>, 4> families{{
+    static constexpr std::array<std::array<const wchar_t*, 4>, 6> families{{
         {L"Microsoft YaHei", L"MS Gothic", L"Malgun Gothic", L"Yu Gothic UI"},
         {L"Microsoft JhengHei", L"Microsoft YaHei", L"MS Gothic", L"Malgun Gothic"},
         {L"Yu Gothic UI", L"MS Gothic", L"Microsoft YaHei", L"Malgun Gothic"},
         {L"Malgun Gothic", L"Microsoft YaHei", L"MS Gothic", L"Yu Gothic UI"},
+        // The joined scripts: the fallback of these leads to the system's face of each.
+        {L"Segoe UI", L"Tahoma", L"Arial", L"Microsoft YaHei"},
+        {L"Nirmala UI", L"Segoe UI", L"Mangal", L"Arial"},
     }};
     switch (language) {
     case CjkLanguage::traditional: return {families[1]};
     case CjkLanguage::japanese: return {families[2]};
     case CjkLanguage::korean: return {families[3]};
+    case CjkLanguage::arabic:
+    case CjkLanguage::hebrew:
+    case CjkLanguage::joined: return {families[4]};
+    case CjkLanguage::devanagari: return {families[5]};
     default: return {families[0]};
     }
 }
@@ -246,6 +257,10 @@ bool system_fonts_draw(CjkLanguage language, const FaceSource& faces) noexcept {
         switch (language) {
         case CjkLanguage::japanese: return 0x306E;  // の
         case CjkLanguage::korean: return 0xD55C;    // 한
+        case CjkLanguage::arabic: return 0x0628;      // ب
+        case CjkLanguage::hebrew: return 0x05D0;      // א
+        case CjkLanguage::devanagari: return 0x0915;  // क
+        case CjkLanguage::joined: return 'A';
         default: return 0x7684;                     // 的
         }
     }();
