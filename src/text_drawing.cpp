@@ -214,6 +214,15 @@ Glyph copy_glyph(const char* source, std::size_t remaining, char* destination, s
     return {g_state.last_index, consumed - 1, g_state.last_scalar};
 }
 
+bool append_icon_tail(eu4unicode::EngineString& word, const char* source,
+                      void* (*append)(void* target, const char* text, std::uint64_t size),
+                      std::uintptr_t& first) noexcept {
+    if (static_cast<unsigned char>(source[0]) != 0xC2 || static_cast<unsigned char>(source[1]) != 0xA3) return false;
+    append(&word, source + 1, 1);
+    std::memcpy(&first, &word.storage, sizeof first);
+    return true;
+}
+
 bool reaches_format_check(const Glyph& glyph) noexcept {
     return glyph.extra == 0 || glyph.scalar == 0xA3 || glyph.scalar == 0xA4 || glyph.scalar == 0xA7;
 }
