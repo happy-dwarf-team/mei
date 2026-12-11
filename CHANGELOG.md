@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.10.0](https://github.com/happy-dwarf-team/mei/compare/v0.9.1...v0.10.0) (2026-12-11)
+
+
+### Features
+
+* achievements from the localisation, Chinese in pinyin order ([#120](https://github.com/happy-dwarf-team/mei/issues/120)) ([8baa72f](https://github.com/happy-dwarf-team/mei/commit/8baa72fc42fed3e456f03b0901483c4b1c864418))
+* chinese and pinyin search in the ledger and message settings ([#123](https://github.com/happy-dwarf-team/mei/issues/123)) ([14e5dee](https://github.com/happy-dwarf-team/mei/commit/14e5dee872fd3b911ac370b1309b8afe8723ba6b))
+* draw a character no font has from a system font onto the font's page ([#122](https://github.com/happy-dwarf-team/mei/issues/122)) ([de1295e](https://github.com/happy-dwarf-team/mei/commit/de1295e4fda9d0e8257a156fa45111401673baf4))
+* draw Mei's fonts from system fonts at run time ([#125](https://github.com/happy-dwarf-team/mei/issues/125)) ([4766b43](https://github.com/happy-dwarf-team/mei/commit/4766b434e098712db0042c5ffad8bc58aea39b9f))
+* keep the game's own fonts without a CJK translation ([#112](https://github.com/happy-dwarf-team/mei/issues/112)) ([58f229a](https://github.com/happy-dwarf-team/mei/commit/58f229a10526494928c513eaa1c7f935b95de059))
+* map name size setting ([#118](https://github.com/happy-dwarf-team/mei/issues/118)) ([9d38c42](https://github.com/happy-dwarf-team/mei/commit/9d38c42efc2881b6f79119fd3773e439fa112152))
+* map names drawn from distance fields, sharp at any zoom ([#130](https://github.com/happy-dwarf-team/mei/issues/130)) ([20b2d6b](https://github.com/happy-dwarf-team/mei/commit/20b2d6bcfc5296f83e6637d5571e08769dd40bf9))
+* mark a selection across Arabic and Latin text where its letters stand ([#139](https://github.com/happy-dwarf-team/mei/issues/139)) ([7173f2b](https://github.com/happy-dwarf-team/mei/commit/7173f2bbf4815f313da86188c65d052b4fdec515))
+* **names:** family names first for East Asian, Manchu and Hungarian people ([#119](https://github.com/happy-dwarf-team/mei/issues/119)) ([29e2787](https://github.com/happy-dwarf-team/mei/commit/29e2787ff912a61a6d2f2ee93e779835ca11c4cc))
+* put the input method's windows at the caret and keep its keys from the game ([#111](https://github.com/happy-dwarf-team/mei/issues/111)) ([a08ae08](https://github.com/happy-dwarf-team/mei/commit/a08ae08df696a9e0c43d79a53edfc6bb355278c6))
+* sharp text above UI scale 1 for Mei's fonts ([#126](https://github.com/happy-dwarf-team/mei/issues/126)) ([f2c2a1a](https://github.com/happy-dwarf-team/mei/commit/f2c2a1aa852d625e89437656ccb3006cc84388be))
+* show Arabic, Hebrew, Devanagari and other joined scripts ([#138](https://github.com/happy-dwarf-team/mei/issues/138)) ([7732fe9](https://github.com/happy-dwarf-team/mei/commit/7732fe92a530ecdb65c720e07c6f19e8ea5c83bf))
+* stand one-character map names upright ([#117](https://github.com/happy-dwarf-team/mei/issues/117)) ([4e575be](https://github.com/happy-dwarf-team/mei/commit/4e575be1fc474a474dfd81ea48bd66713761c628))
+
+
+### Bug Fixes
+
+* cut unit names and idea labels on whole characters and read mixed text by character ([#124](https://github.com/happy-dwarf-team/mei/issues/124)) ([8b1d388](https://github.com/happy-dwarf-team/mei/commit/8b1d388f011ec1f579323bb9900285cf7627a719))
+* do not crash on a button's text with an icon ([#136](https://github.com/happy-dwarf-team/mei/issues/136)) ([403a5c8](https://github.com/happy-dwarf-team/mei/commit/403a5c88aaef15e363af323a5f01c178361d4a2d))
+* edit names in mixed encodings by character and keep damaged old names ([#132](https://github.com/happy-dwarf-team/mei/issues/132)) ([36262cc](https://github.com/happy-dwarf-team/mei/commit/36262cc67f7ce9390e9bdba1a8156b1171f2811c))
+* **fonts:** keep a shared font page's lines out of error.log ([#129](https://github.com/happy-dwarf-team/mei/issues/129)) ([cd5fe23](https://github.com/happy-dwarf-team/mei/commit/cd5fe23c82b6e0e51862bb6b3aff916b865ec345))
+* **fonts:** keep text with old font files or a missing font ([#131](https://github.com/happy-dwarf-team/mei/issues/131)) ([d2ff139](https://github.com/happy-dwarf-team/mei/commit/d2ff139f39034638e3c3d50ec3c91dcbfac99c0c))
+* read the EU4DLL names of scripts saved in UTF-8 ([#137](https://github.com/happy-dwarf-team/mei/issues/137)) ([600d7c7](https://github.com/happy-dwarf-team/mei/commit/600d7c7ab190821d1ed6ea44a8b0281ad5bdd3a8))
+* show long names in one-row fields and keep words whole in the country history ([#134](https://github.com/happy-dwarf-team/mei/issues/134)) ([c94ce79](https://github.com/happy-dwarf-team/mei/commit/c94ce79e7e3109d6aa8083f716f8d3bc5492678f))
+
+
+### Performance
+
+* one glyph set per font page instead of per font ([#115](https://github.com/happy-dwarf-team/mei/issues/115)) ([3ebc51b](https://github.com/happy-dwarf-team/mei/commit/3ebc51beb1d5a4ff45a969711ed68741f8849e2d))
+* read a font file once for all the fonts that use it ([#135](https://github.com/happy-dwarf-team/mei/issues/135)) ([fcb8219](https://github.com/happy-dwarf-team/mei/commit/fcb82191eb44f28b1e7c2758878efed37adf4e72))
+
 ## [0.9.1](https://github.com/happy-dwarf-team/mei/compare/v0.9.0...v0.9.1) (2026-11-30)
 
 
