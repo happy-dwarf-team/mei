@@ -130,6 +130,29 @@ public:
 
     float density() const noexcept override { return dense; }
 
+    float shaped_em(const GlyphLookup& own) noexcept override {
+        std::uint32_t reference = 0;
+        return page_em(own, reference);
+    }
+
+    bool draw_shape(const DrawnInk& ink, NativeGlyph& record) noexcept override {
+        const auto start = std::chrono::steady_clock::now();
+        last_failure = "";
+        try {
+            const InkBox box{ink.left, ink.top, ink.coverage.width, ink.coverage.height, 0.0f};
+            const bool drawn = place({box, ink.coverage, {}}, nullptr, nullptr, record);
+            const auto us =
+                std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start);
+            g_draw_us.fetch_add(static_cast<std::uint64_t>(us.count()), std::memory_order_relaxed);
+            if (!drawn && g_logged_refused.fetch_add(1, std::memory_order_relaxed) < kLogged)
+                anvil::Host{}.info("a glyph of shaped text on {}: {}", path,
+                                   full ? "the page is full" : (*last_failure ? last_failure : "not uploaded"));
+            return drawn;
+        } catch (...) {
+            return false;
+        }
+    }
+
 private:
     // The reference glyph's ink box in the system face, per language and em.
     std::optional<InkBox> reference_box;
@@ -144,20 +167,27 @@ private:
         return true;
     }
 
+    // The size of the page's glyphs in pixels. Mei's own pages are drawn at their font's size (the em
+    // is the line height, as the atlases of Mei 0.9 were); another page's follow a glyph of its own
+    // (`reference`, 0 when it has none of those asked for).
+    float page_em(const GlyphLookup& own, std::uint32_t& reference) noexcept {
+        reference = 0;
+        if (mei) return static_cast<float>(gui_line) * dense;
+        const NativeGlyph* glyph = nullptr;
+        for (const auto s : reference_scalars())
+            if ((glyph = own.find(s)) != nullptr) {
+                reference = s;
+                break;
+            }
+        return fit_em(glyph, line, system_face_metrics(translation_language(), bold));
+    }
+
     bool draw_ink(std::uint32_t scalar, const GlyphLookup& own, NativeGlyph& record, InkBox& box) noexcept {
         if (full) return false;
         const auto language = translation_language();
-        const NativeGlyph* reference = nullptr;
         std::uint32_t reference_of = 0;
-        // Mei's own pages are drawn at their font's size (the em is the line height, as the atlases
-        // of Mei 0.9 were); another page's glyphs follow its own.
-        if (!mei)
-            for (const auto s : reference_scalars())
-                if ((reference = own.find(s)) != nullptr) {
-                    reference_of = s;
-                    break;
-                }
-        const float em = mei ? static_cast<float>(gui_line) * dense : fit_em(reference, line, system_face_metrics(language, bold));
+        const float em = page_em(own, reference_of);
+        const NativeGlyph* reference = reference_of ? own.find(reference_of) : nullptr;
         last_em = em;
         last_failure = "";
         const InkBox* reference_ink = nullptr;
@@ -178,10 +208,18 @@ private:
         }
         last_face = glyph->face;
         box = glyph->box;
+        return place(std::move(*glyph), reference_ink ? reference : nullptr, reference_ink, record);
+    }
+
+    // The glyph's picture on the page, and its record.
+    bool place(SystemGlyph picture, const NativeGlyph* reference, const InkBox* reference_ink,
+               NativeGlyph& record) noexcept {
+        auto* const glyph = &picture;
         if (!glyph->box.width) {  // no ink: only its advance
-            record = fit_glyph(glyph->box, 0, 0, reference_ink ? reference : nullptr, reference_ink, line);
+            record = fit_glyph(glyph->box, 0, 0, reference, reference_ink, line);
             return true;
         }
+        if (full) return false;
         // A field reaches kFieldSpread texels past the ink, where the outline is drawn, and ends in
         // nothing; a plain glyph gets an empty texel around it.
         const std::uint32_t margin = field ? 0 : 1;
@@ -209,8 +247,7 @@ private:
             last_failure = upload_failure.c_str();
             return false;
         }
-        record = fit_glyph(glyph->box, cell->x + margin, cell->y + margin, reference_ink ? reference : nullptr,
-                           reference_ink, line);
+        record = fit_glyph(glyph->box, cell->x + margin, cell->y + margin, reference, reference_ink, line);
         return true;
     }
 
@@ -549,11 +586,12 @@ std::string glyph_pages_summary() {
     return std::format("run-time glyphs ({}): {} pages with a strip ({} KiB of level 0), {} of Mei's fonts ({} KiB of "
                        "level 0, {} of them denser than their GUI units, {} glyphs below U+0100 drawn for them), {} "
                        "glyphs drawn from system fonts and {} refused in {} ms, {} pages full, {} pages in other "
-                       "formats{}{}",
+                       "formats; shaped text: {} glyphs as {} characters in {} texts{}{}",
                        language_name(translation_language()), g_pages.load(), g_strip_bytes.load() / 1024,
                        g_mei_pages.load(), g_mei_bytes.load() / 1024, g_dense_pages.load(), usage.byte_glyphs,
                        usage.drawn, usage.refused,
-                       g_draw_us.load() / 1000, g_full.load(), g_other_formats.load(), map_names.empty() ? "" : "; ", map_names);
+                       g_draw_us.load() / 1000, g_full.load(), g_other_formats.load(),
+                       usage.shapes, usage.tokens, usage.texts, map_names.empty() ? "" : "; ", map_names);
 }
 
 }  // namespace unicode_patch

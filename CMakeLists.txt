@@ -60,15 +60,23 @@ add_library(glyph_registry STATIC ${UPSTREAM}/src/glyph_registry.cpp)
 target_include_directories(glyph_registry PUBLIC ${UPSTREAM}/include)
 # The original's fontpack tool: font atlases (.fnt and .dds) of the characters of a
 # UTF-8 file, drawn by DirectWrite from the system's fonts (tools/make-font-mod.py).
-add_library(font_atlas_assets STATIC ${UPSTREAM}/src/unicode_layout.cpp ${UPSTREAM}/src/font_atlas_assets.cpp)
-target_link_libraries(font_atlas_assets PUBLIC unicode_services dwrite d2d1 windowscodecs ole32)
-target_compile_definitions(font_atlas_assets PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+add_library(unicode_layout STATIC ${UPSTREAM}/src/unicode_layout.cpp)
+target_link_libraries(unicode_layout PUBLIC unicode_services dwrite d2d1 windowscodecs ole32)
+add_library(font_atlas_assets STATIC ${UPSTREAM}/src/font_atlas_assets.cpp)
+target_link_libraries(font_atlas_assets PUBLIC unicode_layout)
+# The original's paragraphs laid out by DirectWrite, for the scripts that need it (src/shaping.cpp).
+add_library(shaped_paragraph STATIC ${UPSTREAM}/src/shaped_paragraph.cpp ${UPSTREAM}/src/formatted_paragraph.cpp)
+target_link_libraries(shaped_paragraph PUBLIC unicode_layout formatted_text)
+foreach(target unicode_layout font_atlas_assets shaped_paragraph)
+    target_compile_definitions(${target} PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+endforeach()
 add_executable(fontpack ${UPSTREAM}/tools/fontpack.cpp)
 target_link_libraries(fontpack PRIVATE font_atlas_assets)
 # Not /W4: unicode_layout.cpp hides a parameter (C4457), which is the original's to change.
-set_target_properties(font_atlas_assets fontpack PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
-target_compile_options(font_atlas_assets PRIVATE /utf-8 /EHsc)
-target_compile_options(fontpack PRIVATE /utf-8 /EHsc)
+foreach(target unicode_layout font_atlas_assets shaped_paragraph fontpack)
+    set_target_properties(${target} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_compile_options(${target} PRIVATE /utf-8 /EHsc)
+endforeach()
 
 # The Steam Rich Presence text as UTF-8 (Steam only; the GOG builds have no such call).
 add_library(native_steam_presence STATIC ${UPSTREAM}/src/native_steam_presence.cpp)
@@ -128,6 +136,14 @@ target_compile_features(port_glyph_sets PUBLIC cxx_std_20)
 target_link_libraries(port_glyph_sets PUBLIC glyph_registry)
 target_compile_options(port_glyph_sets PRIVATE /W4 /utf-8 /EHsc)
 
+# Text in joined scripts, laid out by DirectWrite (src/shaping.hpp), shared with port_tests.
+add_library(port_shaping STATIC src/shaping.cpp)
+target_include_directories(port_shaping PUBLIC src)
+target_compile_features(port_shaping PUBLIC cxx_std_20)
+target_compile_definitions(port_shaping PRIVATE NOMINMAX)
+target_link_libraries(port_shaping PUBLIC shaped_paragraph)
+target_compile_options(port_shaping PRIVATE /W4 /utf-8 /EHsc)
+
 # Run-time glyphs (docs/run-time-glyphs.md): the cells, encoders and metrics, the glyphs
 # DirectWrite draws from the system's fonts, the arithmetic of sharp text and the distance fields of
 # map names, shared with port_tests.
@@ -164,11 +180,11 @@ target_compile_options(port_ime PRIVATE /W4 /utf-8 /EHsc)
 
 anvil_add_plugin(mei SOURCES src/plugin.cpp src/text_blocks.cpp src/text_input.cpp src/fonts.cpp src/script_lexer.cpp
     src/dates_titles.cpp src/glyph_pages.cpp src/achievement_hooks.cpp src/names.cpp src/sharp_text.cpp
-    src/map_shader.cpp src/one_line_fields.cpp)
+    src/map_shader.cpp src/one_line_fields.cpp src/shaped_text.cpp)
 target_include_directories(mei PRIVATE include)
 target_link_libraries(mei PRIVATE port_search port_localisation port_text_drawing port_glyph_sets port_glyph_cells
     unicode_editor native_steam_presence native_color_strip port_cjk_format port_achievements
-    port_name_order port_ime)
+    port_name_order port_ime port_shaping)
 
 # The release package (`cmake --install build --component plugin --prefix dist/package`):
 # mei/ as Anvil loads it, with the licences of the code it holds. Mei's fonts are written
@@ -212,9 +228,9 @@ add_executable(port_tests tests/port_tests.cpp tests/localisation_tests.cpp test
     tests/cjk_format_tests.cpp tests/settings_notes_tests.cpp tests/glyph_sets_tests.cpp tests/font_files_tests.cpp tests/glyph_cells_tests.cpp
     tests/short_names_tests.cpp tests/one_line_text_tests.cpp
     tests/achievements_tests.cpp tests/name_order_tests.cpp tests/text_pixels_tests.cpp
-    tests/map_field_tests.cpp tests/ime_window_tests.cpp)
+    tests/map_field_tests.cpp tests/ime_window_tests.cpp tests/shaping_tests.cpp)
 target_compile_features(port_tests PRIVATE cxx_std_20)
 target_link_libraries(port_tests PRIVATE port_search port_localisation port_text_drawing port_cjk_format
-    port_glyph_sets port_glyph_cells port_achievements port_name_order port_ime)
+    port_glyph_sets port_glyph_cells port_achievements port_name_order port_ime port_shaping)
 target_compile_options(port_tests PRIVATE /W4 /utf-8 /EHsc)
 add_test(NAME port COMMAND port_tests)

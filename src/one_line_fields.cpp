@@ -1,6 +1,7 @@
 #include "one_line_fields.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <mutex>
@@ -12,6 +13,9 @@
 
 #include "engine_string.hpp"
 #include "one_line_text.hpp"
+#include "shaped_paragraph.hpp"
+#include "shaped_text.hpp"
+#include "unicode_services.hpp"
 
 namespace unicode_patch {
 
@@ -169,6 +173,38 @@ void rows(void* field, void* text, void* result) noexcept {
     no_wrap = 0;
 }
 
+// Where text of both directions meets, one byte of it is at two places: which of them the caret was
+// put at last, as the original keeps it.
+struct Side {
+    const void* field = nullptr;
+    std::string text;
+    std::size_t offset = 0;
+    bool trailing = false;
+};
+thread_local Side t_side;
+
+bool trailing_side(const void* field, std::string_view text, std::size_t offset) {
+    return t_side.field == field && t_side.offset == offset && t_side.trailing && t_side.text == text;
+}
+
+std::shared_ptr<const eu4unicode::ShapedParagraph> shaped_part(void* field, std::string_view part, float& scale) {
+    return shaped_line(at<void*>(field, kFont), part, at<std::uint8_t>(field, kFormatting) != 0, scale);
+}
+
+// Where byte `end` of the part a field shows is, from the part's left.
+int part_x(void* field, std::string_view text, OneLineView shown, std::size_t end, bool caret) {
+    const auto part = text.substr(shown.begin, shown.end - shown.begin);
+    float scale = 1;
+    if (const auto paragraph = shaped_part(field, part, scale)) {
+        try {
+            const bool trailing = caret && trailing_side(field, text, end);
+            return static_cast<int>(std::lround(paragraph->caret(end - shown.begin, trailing).x * scale));
+        } catch (...) {  // not between two graphemes
+        }
+    }
+    return measure_of(field)(text.substr(shown.begin, end - shown.begin));
+}
+
 struct PixelPoint {
     std::uint16_t x, y;
 };
@@ -181,7 +217,7 @@ void* position(void* outer, void* field, std::size_t column, std::size_t row, in
     const auto shown = within(text, stored(outer).value_or(OneLineView{0, text.size()}));
     const auto end = std::clamp(offset_of(field, column, row), shown.begin, shown.end);
     const int width = at<std::uint16_t>(field, kWidth);
-    const auto x = (std::min)(measure_of(field)(text.substr(shown.begin, end - shown.begin)), width);
+    const auto x = (std::min)(part_x(field, text, shown, end, column == kCaretColumn), width);
     auto* font = at<void*>(field, kFont);
     auto* point = static_cast<PixelPoint*>(result);
     point->x = static_cast<std::uint16_t>(std::clamp(x + extra + at<std::int32_t>(font, 0x38), 0, 0xFFFF));
@@ -226,7 +262,43 @@ std::optional<std::size_t> one_line_click(void* field, int x) noexcept {
         auto* outer = g_assign ? one_line_box(field) : nullptr;
         if (!outer) return std::nullopt;
         const auto text = text_of(field);
+        const auto shown = within(text, stored(outer).value_or(OneLineView{0, text.size()}));
+        float scale = 1;
+        if (const auto paragraph = shaped_part(field, text.substr(shown.begin, shown.end - shown.begin), scale)) {
+            const auto hit = paragraph->hit_test(static_cast<float>(x) / scale, 0);
+            const auto offset = shown.begin + hit.byte_offset;
+            t_side = {field, std::string(text), offset, hit.trailing};
+            return offset;
+        }
         return clicked_offset(text, stored(outer).value_or(OneLineView{0, text.size()}), x, measure_of(field));
+    } catch (...) {
+        return std::nullopt;
+    }
+}
+
+std::optional<std::size_t> one_line_arrow(void* field, std::size_t offset, bool right) noexcept {
+    try {
+        auto* outer = g_assign ? one_line_box(field) : nullptr;
+        if (!outer) return std::nullopt;
+        const auto text = text_of(field);
+        const auto shown = within(text, stored(outer).value_or(OneLineView{0, text.size()}));
+        if (offset < shown.begin || offset > shown.end) return std::nullopt;
+        const auto part = text.substr(shown.begin, shown.end - shown.begin);
+        float scale = 1;
+        const auto paragraph = shaped_part(field, part, scale);
+        if (!paragraph) return std::nullopt;
+        const auto here = offset - shown.begin;
+        const bool trailing = trailing_side(field, text, offset);
+        const auto target = paragraph->move_caret(here, trailing, right);
+        if (target.byte_offset != here || target.trailing != trailing) {
+            const auto moved = shown.begin + target.byte_offset;
+            t_side = {field, std::string(text), moved, target.trailing};
+            return moved;
+        }
+        // At the edge of the part shown: on or back in the text, as its first letters and its end lie.
+        t_side = {};
+        const bool from_right = paragraph->caret(0).x > paragraph->caret(part.size()).x;
+        return right == from_right ? eu4unicode::previous_grapheme(text, offset) : eu4unicode::next_grapheme(text, offset);
     } catch (...) {
         return std::nullopt;
     }

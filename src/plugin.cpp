@@ -41,6 +41,7 @@
 #include "script_lexer.hpp"
 #include "settings_notes.hpp"
 #include "short_names.hpp"
+#include "shaped_text.hpp"
 #include "text_blocks.hpp"
 #include "text_input.hpp"
 #include "names.hpp"
@@ -261,6 +262,10 @@ struct UnicodePatch : anvil::Plugin {
         // and its glyph instead, so the imported text draws as it reads.
         const auto blocks = unicode_patch::load_text_blocks(host, text_blocks) +
                             unicode_patch::load_map_blocks(host, text_blocks);
+        // Its glyphs go to the fonts' pages as system glyphs do, so it needs them.
+        if (cfg::system_glyphs.get())
+            host.info("Arabic, Hebrew, Devanagari and other joined scripts: {} changes",
+                      unicode_patch::load_shaped_text(host, text_blocks));
         // Fonts keep their glyphs above U+00FF, which the text blocks draw.
         auto loader = unicode_patch::load_font_loader(host, text_blocks, cfg::bundled_fonts.get(),
                                                       cfg::system_glyphs.get(), cfg::mod_fonts.get());

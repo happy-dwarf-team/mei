@@ -24,6 +24,9 @@ std::size_t load_one_line_fields(anvil::Host& host);
 bool show_one_line(void* outer) noexcept;
 // The byte a click `x` pixels into a one-row field is at; nothing for any other field.
 std::optional<std::size_t> one_line_click(void* field, int x) noexcept;
+// In a one-row field with shaped text (shaped_text.hpp): the byte the caret moves to from `offset`
+// when it goes left or right on the screen, which in Arabic and Hebrew is on and back in the text.
+std::optional<std::size_t> one_line_arrow(void* field, std::size_t offset, bool right) noexcept;
 // The text box is gone.
 void forget_one_line(void* outer) noexcept;
 

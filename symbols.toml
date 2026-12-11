@@ -902,6 +902,7 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x159B7C0 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x15922E0 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x15922E0 }
 memory = "code"
+signature = "int (void* font, const char* text, int length, bool formatted)"
 note = "function hook of the original (measure_paragraph_text)"
 
 [symbol.measure_paragraph_height]
@@ -911,6 +912,7 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x159B470 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x1591F90 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x1591F90 }
 memory = "code"
+signature = "int (void* font, const void* text, int width, int height, const int* margin, bool formatted)"
 note = "function hook of the original (measure_paragraph_height)"
 
 [symbol.parse_utf8_yaml]

@@ -31,6 +31,7 @@
 #include "fonts.hpp"
 #include "glyph_pages.hpp"
 #include "glyph_sets.hpp"
+#include "shaped_text.hpp"
 #include "text_drawing.hpp"
 #include "sharp_text.hpp"
 #include "text_pixels.hpp"
@@ -573,6 +574,11 @@ void map_fit_begin(Cpu& c) noexcept {
     c.r15 = low(c.rcx);
     c.rsi = low(c.r12);
     c.rdi = low(c.r12);
+    // The font is in r13, the text's width at [rbp+0x1078], its format flag at [rbp+0x10a0].
+    if (const auto width = at<std::int32_t>(c.rbp + 0x1078); width > 0)
+        c.rbx = reinterpret_cast<std::uintptr_t>(
+            shaped_source(reinterpret_cast<void*>(c.r13), reinterpret_cast<const EngineString*>(c.rbx),
+                          static_cast<float>(width), at<std::uint8_t>(c.rbp + 0x10A0) != 0, ShapedUse::drawn));
     c.r9 = at<std::uint32_t>(c.rbx + 0x10);
     g_fit_breaks = line_breaks(engine_text(c.rbx));
 }

@@ -14,11 +14,14 @@
 #pragma once
 
 #include "glyph_registry.hpp"
+#include "shaping.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <functional>
 #include <optional>
+#include <string>
 #include <string_view>
 
 namespace unicode_patch {
@@ -34,6 +37,9 @@ struct GlyphSetUsage {
     std::size_t drawn = 0;    // glyphs a source drew at run time (stage 1)
     std::size_t refused = 0;  // characters a source could not draw
     std::size_t byte_glyphs = 0;  // of the 256 of fonts without glyphs (stage 2), drawn
+    std::size_t shapes = 0;       // pictures of shaped text's glyphs (shaping.hpp)
+    std::size_t tokens = 0;       // private characters that draw them
+    std::size_t texts = 0;        // shaped texts kept
 };
 
 // The page's own glyphs, for a source that fits a new glyph to them.
@@ -61,6 +67,17 @@ public:
     // Stage 3: how many pixels of the page a GUI unit of its fonts takes (text_pixels.hpp); 1 for a
     // page whose glyphs are as large as their GUI units.
     virtual float density() const noexcept { return 1.0f; }
+    // Shaped text (shaping.hpp): the size its glyphs are drawn at, in pixels of the page, 0 when the
+    // page draws none, and the picture of one, its record with the pen at 0 and no advance. Called
+    // under the page's lock.
+    virtual float shaped_em(const GlyphLookup& own) noexcept {
+        (void)own;
+        return 0.0f;
+    }
+    virtual bool draw_shape(const DrawnInk& ink, NativeGlyph& record) noexcept {
+        (void)ink, (void)record;
+        return false;
+    }
 };
 
 // While the loader reads a font's file. `table` is font+0x120 and `page` the font's
@@ -103,6 +120,15 @@ const NativeGlyph* draw_glyph(void* const* table, std::uint32_t scalar) noexcept
 // Stage 2, after the font's load, before its 'A' is stored: the glyph of byte `id` that draws
 // `scalar`, as the page's source draws it (once per page), or nothing.
 std::optional<NativeGlyph> byte_glyph(void* const* table, std::uint32_t id, std::uint32_t scalar) noexcept;
+
+// Shaped text on the font's page: the size of its glyphs (0: the page draws none), the private
+// character that draws `token` on this page (shaping.hpp's TokenSource) and the texts made so far.
+float shaped_em(void* const* table) noexcept;
+std::optional<std::uint32_t> shaped_token(void* const* table, const ShapeToken& token,
+                                          const std::function<DrawnInk()>& draw) noexcept;
+// The text kept under `key`, else what `make` gives, which is kept too, also when it gives nothing (null).
+std::shared_ptr<const std::string> shaped_text(void* const* table, const std::string& key,
+                                               const std::function<std::optional<std::string>()>& make) noexcept;
 
 GlyphSetUsage glyph_set_usage() noexcept;
 

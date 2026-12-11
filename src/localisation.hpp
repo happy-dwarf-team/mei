@@ -40,6 +40,7 @@ struct LocalisationCounts {
     std::uint64_t rejected;   // of them, not stored (invalid UTF-8 or a bad escape)
     std::uint64_t signed_files;  // files without a UTF-8 signature that got one
     std::uint64_t cjk;        // values stored with Chinese, Japanese or Korean characters
+    std::uint64_t joined;     // values stored with letters of a joined script (has_joined)
 };
 LocalisationCounts localisation_counts() noexcept;
 std::string localisation_summary();
@@ -49,23 +50,34 @@ std::string localisation_summary();
 // and the Latin letters the game's own fonts draw are not.
 bool has_cjk(std::string_view utf8) noexcept;
 
+// Whether UTF-8 text has a letter of a script that is written from the right or joins its letters:
+// Hebrew, Arabic and their neighbours, and the scripts of India and South-East Asia. The game's fonts
+// have no glyphs for them, and Mei shapes their text (shaping.hpp).
+bool has_joined(std::string_view utf8) noexcept;
+
 // From this many values with such characters the localisation is a Chinese, Japanese or
 // Korean translation (a translation mod has hundreds of thousands, the game itself none),
 // and Mei's fonts take the place of the game's (fonts.cpp). Fewer, from a mod's stray
 // line, keep the game's fonts.
 inline constexpr std::uint64_t kCjkTranslationValues = 100;
 bool cjk_translation() noexcept;
+// As many values in Chinese, Japanese, Korean or a joined script: Mei's fonts draw the game's text.
+bool drawn_translation() noexcept;
 
 // The language of a CJK translation, for the shapes of the glyphs Mei draws from system fonts
 // (docs/run-time-glyphs.md, stage 1). Each value with CJK characters counts once for each of: kana
 // (Japanese), Hangul (Korean), a character only Simplified Chinese writes (们, 这, 国 …) and one
 // only Traditional Chinese writes (們, 這, 國 …).
-enum class CjkLanguage { simplified, traditional, japanese, korean };
+// `joined` is any other translation in a joined script than Arabic's (Persian, Urdu), Hebrew's and
+// Devanagari's (Hindi, Nepali).
+enum class CjkLanguage { simplified, traditional, japanese, korean, arabic, hebrew, devanagari, joined };
 struct LanguageCounts {
     std::uint64_t kana = 0, hangul = 0, simplified = 0, traditional = 0;
+    std::uint64_t arabic = 0, hebrew = 0, devanagari = 0, joined = 0;  // `joined`: of any joined script
 };
 void count_language(std::string_view utf8, LanguageCounts& counts) noexcept;
-// Korean when a quarter of the CJK values have Hangul, Japanese when a quarter have kana,
+// A joined script when more values have one than have CJK characters: Arabic, Hebrew or Devanagari
+// when most of them have its letters. Else Korean when a quarter of the CJK values have Hangul, Japanese when a quarter have kana,
 // Traditional Chinese when more values have its own characters than Simplified's, else Simplified.
 CjkLanguage pick_language(const LanguageCounts& counts, std::uint64_t cjk_values) noexcept;
 // The import's language so far.

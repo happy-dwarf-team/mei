@@ -80,13 +80,13 @@ void redirect(eu4unicode::EngineString* path, std::string_view font) {
         if (!own) ++g_kept;
         return;
     }
-    if (!own && !cjk_translation()) {
+    if (!own && !drawn_translation()) {
         ++g_kept;
         return;
     }
-    // Without a Chinese, Japanese or Korean translation the game draws its own text in its
-    // own fonts, exactly as without Mei (English, French, German and Spanish).
-    if (!cjk_translation()) {
+    // Without a translation into Chinese, Japanese, Korean or a joined script the game draws its own
+    // text in its own fonts, exactly as without Mei (English, French, German and Spanish).
+    if (!drawn_translation()) {
         ++g_vanilla;
         if (!localisation_counts().values) ++g_before_localisation;
         return;
@@ -132,11 +132,12 @@ bool load_font_redirect(anvil::Host& host, bool mod_fonts) {
 }
 
 std::string font_redirect_summary() {
-    const auto cjk = localisation_counts().cjk;
+    const auto cjk = localisation_counts().cjk, joined = localisation_counts().joined;
     return std::format("Mei's fonts: {} font paths replaced, {} of mods kept, {} of the game kept ({}){}{}{}",
                        g_replaced.load(), g_kept.load(), g_vanilla.load(),
-                       cjk_translation() ? std::format("a CJK translation: {} values", cjk)
-                                         : std::format("no CJK translation: {} values with CJK characters", cjk),
+                       cjk_translation()     ? std::format("a CJK translation: {} values", cjk)
+                       : drawn_translation() ? std::format("a translation in {}: {} values", language_name(translation_language()), joined)
+                                             : std::format("no CJK translation: {} values with CJK characters", cjk),
                        g_mod_fonts ? std::format(", {} of mods drawn by Mei (mod_fonts)", g_mods.load()) : "",
                        g_unavailable ? std::format(", {} not replaced (no fonts)", g_unavailable.load()) : "",
                        g_before_localisation ? std::format(", {} asked for before the localisation", g_before_localisation.load())
