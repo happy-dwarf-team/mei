@@ -842,11 +842,6 @@ bool give_kept_file(const std::string& key, std::string_view page, std::uintptr_
     return true;
 }
 
-bool check_fonts() noexcept {
-    static const bool on = GetEnvironmentVariableW(L"MEI_FONT_CHECK", nullptr, 0) > 0;
-    return on;
-}
-
 void read_font_file(void* font) noexcept {
     const auto started = std::chrono::steady_clock::now();
     const auto since = [started] {
@@ -859,28 +854,7 @@ void read_font_file(void* font) noexcept {
         if (const auto context = at<std::uintptr_t>(address + 0x48); context && font_is_empty(font)) {
             page = page_key(address);
             key = std::format("{}\n{:08x}", page, at<std::uint32_t>(context + 0x32600));
-            // TEMPORARY: MEI_FONT_CHECK=1 lets the game read every file and compares.
-            if (check_fonts()) {
-                if (const auto kept = g_font_files.find(key)) {
-                    g_read_font_file.next(font);
-                    g_files_read.fetch_add(1, std::memory_order_relaxed);
-                    const auto took = since();
-                    g_read_time.fetch_add(took, std::memory_order_relaxed);
-                    const auto now = take_font_file(font);
-                    const bool line = now && now->line_height == kept->line_height && now->base == kept->base;
-                    int wrong = 0, count = 0;
-                    if (now)
-                        for (std::size_t id = 0; id < 256; ++id) {
-                            count += now->has[id];
-                            wrong += now->has[id] != kept->has[id] ||
-                                     (now->has[id] && std::memcmp(&now->glyphs[id], &kept->glyphs[id], 15) != 0);
-                        }
-                    const bool wide = page_has_set(page) == kept->wide;
-                    anvil::Host{}.info("font check: {} glyphs, {} wrong, line {}, wide {} ({}), {} us: {}", count, wrong, line,
-                                       wide, kept->wide, took, engine_text(address + 0xE0));
-                    return;
-                }
-            } else if (give_kept_file(key, page, address)) {
+            if (give_kept_file(key, page, address)) {
                 g_files_given.fetch_add(1, std::memory_order_relaxed);
                 g_give_time.fetch_add(since(), std::memory_order_relaxed);
                 return;
@@ -892,7 +866,6 @@ void read_font_file(void* font) noexcept {
     g_read_font_file.next(font);
     g_files_read.fetch_add(1, std::memory_order_relaxed);
     g_read_time.fetch_add(since(), std::memory_order_relaxed);
-    anvil::Host{}.info("font read: {} us: {}", since(), engine_text(address + 0xE0));
     if (key.empty()) return;
     try {
         if (auto file = take_font_file(font)) {
