@@ -23,7 +23,7 @@ anvil::HookOf<sym::read_legacy_script_token> g_script_token;
 anvil::HookOf<sym::read_legacy_binary_token> g_binary_token;
 
 void* skip_signature(void* lexer) noexcept {
-    eu4unicode::consume_script_bom(static_cast<NativeScriptLexer*>(lexer)->input);
+    set_signed_lexer(lexer, eu4unicode::consume_script_bom(static_cast<NativeScriptLexer*>(lexer)->input));
     return lexer;
 }
 void* construct_file(void* lexer, void* path) noexcept { return skip_signature(g_file.next(lexer, path)); }
@@ -50,10 +50,27 @@ template <bool (*Convert)(NativeScriptLexer*) noexcept> void convert_token(Nativ
     }
 }
 
+// The token of a file with a UTF-8 signature, whose escapes were saved as UTF-8 with the rest of it
+// (decode_utf8_escapes). The original takes every script's escapes as bytes.
+bool convert_utf8_token(NativeScriptLexer* lexer) noexcept {
+    // As the original's import: quoted and unquoted text.
+    if (!signed_lexer(lexer) || (lexer->token_type != 2 && lexer->token_type != 15)) return false;
+    const auto* end = std::find(lexer->text, lexer->text + sizeof lexer->text, '\0');
+    try {
+        const auto text = decode_utf8_escapes({lexer->text, static_cast<std::size_t>(end - lexer->text)});
+        if (!text || text->size() >= sizeof lexer->text) return false;
+        std::memcpy(lexer->text, text->c_str(), text->size() + 1);
+    } catch (...) {
+        return false;
+    }
+    count_utf8_token();
+    return true;
+}
+
 int read_script_token(void* raw) noexcept {
     const int result = g_script_token.next(raw);
     auto* lexer = static_cast<NativeScriptLexer*>(raw);
-    if (result && token_has_legacy_escape(lexer->text, sizeof lexer->text))
+    if (result && token_has_legacy_escape(lexer->text, sizeof lexer->text) && !convert_utf8_token(lexer))
         convert_token<eu4unicode::convert_legacy_script_token>(lexer);
     return result;
 }

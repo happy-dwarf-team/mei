@@ -111,10 +111,15 @@ scripts as escapes, and old saves hold them too. As in the original (`src/script
 
 | Symbol | The game | Mei |
 | --- | --- | --- |
-| `construct_script_file` `0x170CD10`, `construct_script_file_mode` `0x170CA20`, `construct_script_stream` `0x170D1D0` | opens a script | skips a UTF-8 signature at the start |
+| `construct_script_file` `0x170CD10`, `construct_script_file_mode` `0x170CA20`, `construct_script_stream` `0x170D1D0` | opens a script | skips a UTF-8 signature at the start and remembers that the file has one |
 | `read_legacy_script_token` `0x170E700` | reads one token of a script or a text save | turns a text token with EU4DLL escapes into UTF-8 in the token's 512-byte buffer; other tokens and Windows-1252 names stay |
 | `read_legacy_binary_token` `0x170EBF0` | reads one token of a binary save | the same for strings |
 
+- A file with a UTF-8 signature was saved in UTF-8 as a whole, its escapes' bytes as the characters
+  they are in Windows-1252, so Mei reads them back through Windows-1252. The original's v0.1.16
+  takes them as bytes and reads 京 as 곂N. Its later `normalize_legacy_text` guesses by the token,
+  which Mei does not: the same bytes are a valid escape of another character in a file without a
+  signature (`Punjab.txt` of the Chinese supplementary mod has such a name).
 - A byte scan runs before the original's import: the game reads millions of tokens and few have an
   escape.
 - A damaged escape (cut short, or one that makes no character) stays as it is, the rest of
