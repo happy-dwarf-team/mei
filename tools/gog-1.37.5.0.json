@@ -93,6 +93,7 @@
   "country_shape_return": "0xFD4CED",
   "create_editor_sprite": "0x14D54B0",
   "create_font_vertices": "0x16BFD70",
+  "delete_sprite": "0x14D5210",
   "destroy_editor": "0x152AC90",
   "destroy_font_table": "0x158AE80",
   "draw_editor_lines": "0x152BE90",

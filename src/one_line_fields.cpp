@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 #include "symbols.gen.hpp"
 
@@ -55,7 +56,7 @@ constexpr std::size_t kFieldOfBox = 0xC8;
 constexpr std::size_t kTextNode = 0x1E8, kTextureName = 0x200, kFontName = 0x220, kBorder = 0x240, kSizeX = 0x258,
                       kSizeY = 0x25C, kFocused = 0x260, kPassword = 0x262, kMaskSize = 0x2D0, kMaskedSize = 0x2F0;
 // The text field in it.
-constexpr std::size_t kText = 0x30, kCaretColumn = 0x54, kCaretRow = 0x56, kWidth = 0x68, kHeight = 0x6A,
+constexpr std::size_t kSelecting = 0x90, kText = 0x30, kCaretColumn = 0x54, kCaretRow = 0x56, kWidth = 0x68, kHeight = 0x6A,
                       kAnchorColumn = 0x92, kAnchorRow = 0x94, kFont = 0x98, kCaretCache = 0xA2, kAnchorCache = 0xA6,
                       kCaretKey = 0xAA, kAnchorKey = 0xAE, kEnterBreaks = 0xD8, kSeveralRows = 0xD9, kNoWrap = 0xDA,
                       kMostRows = 0xDC, kFormatting = 0xE4;
@@ -302,6 +303,36 @@ std::optional<std::size_t> one_line_arrow(void* field, std::size_t offset, bool 
     } catch (...) {
         return std::nullopt;
     }
+}
+
+std::vector<SelectedPart> one_line_selection(void* outer) {
+    if (!g_assign || !one_line(outer)) return {};
+    auto* field = static_cast<std::byte*>(outer) + kFieldOfBox;
+    if (!at<std::uint8_t>(field, kSelecting)) return {};
+    const auto text = text_of(field);
+    const auto shown = within(text, stored(outer).value_or(OneLineView{0, text.size()}));
+    const auto [begin, end] = std::minmax({std::clamp(offset_of(field, kCaretColumn, kCaretRow), shown.begin, shown.end),
+                                           std::clamp(offset_of(field, kAnchorColumn, kAnchorRow), shown.begin, shown.end)});
+    if (begin == end) return {};
+    float scale = 1;
+    const auto paragraph = shaped_part(field, text.substr(shown.begin, shown.end - shown.begin), scale);
+    if (!paragraph) return {};
+    std::vector<SelectedPart> parts;
+    for (const auto& region : paragraph->selection(begin - shown.begin, end - shown.begin)) {
+        const float left = region.x * scale;
+        const float right = (std::min)(left + region.width * scale, static_cast<float>(at<std::uint16_t>(field, kWidth)));
+        if (right > left) parts.push_back({left, right - left});
+    }
+    // Parts that touch are one, so that their boxes do not overlap.
+    std::ranges::sort(parts, {}, &SelectedPart::x);
+    std::vector<SelectedPart> joined;
+    for (const auto& part : parts) {
+        if (!joined.empty() && part.x <= joined.back().x + joined.back().width + 1)
+            joined.back().width = (std::max)(joined.back().width, part.x + part.width - joined.back().x);
+        else
+            joined.push_back(part);
+    }
+    return joined;
 }
 
 void forget_one_line(void* outer) noexcept {

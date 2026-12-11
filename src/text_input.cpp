@@ -17,8 +17,7 @@
 // (ime_window.hpp). The original draws the composition inside the field instead.
 //
 // Not done yet (docs/how-it-works.md): the composition drawn inside the field, and the
-// original's selection boxes for fields of several rows and shaped paragraphs,
-// which only those two need.
+// original's selection boxes for fields of several rows.
 #include "text_input.hpp"
 
 #include <windows.h>
@@ -44,6 +43,7 @@
 #include "native_editor_text.hpp"
 #include "native_text_event.hpp"
 #include "one_line_fields.hpp"
+#include "selection_boxes.hpp"
 #include "text_drawing.hpp"
 #include "unicode_editor.hpp"
 #include "unicode_services.hpp"
@@ -322,6 +322,7 @@ void blur(void* outer) noexcept {
 }
 void hide(void* outer) noexcept {
     lose_keyboard(outer);
+    unicode_patch::hide_selection(outer);
     g_hide.next(outer);
 }
 
@@ -329,6 +330,7 @@ void destroy(void* outer) noexcept {
     lose_keyboard(outer);
     if (g_changing == outer) g_changing = nullptr;
     unicode_patch::forget_one_line(outer);
+    unicode_patch::forget_selection(outer);
     const auto found = g_histories.find(static_cast<std::byte*>(outer) + kFieldOfBox);
     if (found != g_histories.end()) {
         found->second->alive = false;
@@ -767,6 +769,7 @@ constexpr float kCaretX = 7, kCaretY = 5;
 // the input method's windows go to its caret, and follow it as it moves.
 void caret(void* outer) noexcept {
     g_caret.next(outer);
+    unicode_patch::paint_selection(outer);
     // The focus's own update comes before the box has its place on screen for this frame.
     if (outer != g_focused || g_focusing || !g_window) return;
     try {
@@ -852,7 +855,7 @@ std::size_t load_text_input(anvil::Host& host, std::vector<anvil::Change>& chang
     // candidates itself (it does not); the original jumps past it, so the IME's own
     // candidate window shows: jmp rel32 to 0x1764F82, then two NOPs.
     changes.push_back(host.patch(sym::sdl_ime_ui_less, {0xE9, 0x27, 0x01, 0x00, 0x00, 0x90, 0x90}));
-    return 24 + unicode_patch::load_one_line_fields(host);
+    return 24 + unicode_patch::load_one_line_fields(host) + unicode_patch::load_selection_boxes(host);
 }
 
 }  // namespace unicode_patch

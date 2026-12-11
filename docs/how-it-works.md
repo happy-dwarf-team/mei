@@ -210,7 +210,7 @@ another way (`src/shaping.hpp`, `src/shaped_text.hpp`):
 | the widths and heights of texts `0x159B7C0`, `0x159B470` | hooks: those of the text that is drawn |
 | the map name fit `0x159E510` | its first block, which Mei replaces anyway |
 | country names `0xFD5B70`, province names `0xFD7200` | the block before the label is built; a shaped country name keeps its letters together instead of spreading them along its territory. Of any name the game keeps 45 bytes, and a character cut there is left out |
-| a text field of one row | the caret, a click and the arrow keys go where the letters are on the screen (`src/one_line_fields.cpp`); in a field of several rows they go as in other text |
+| a text field of one row | the caret, a click and the arrow keys go where the letters are on the screen (`src/one_line_fields.cpp`), and a selection is marked where its letters stand, in several boxes where Arabic meets Latin (the original's, `src/selection_boxes.cpp`); in a field of several rows they go as in other text |
 
 A translation of which at least 100 values are in such a script takes Mei's fonts, as a Chinese one
 does (`drawn_translation`, `src/localisation.hpp`); in the game's own fonts a word of such a text is drawn when
@@ -432,9 +432,10 @@ conversion allows, so Chinese, Japanese and Korean never reach a text field. As 
 | `editor_width_fit` `0x1537210`, `editor_word_break` `0x1539820`, `construct_editor_space_row` `0x1539620` | fit and wrap a row by bytes | by whole graphemes, and a full row ends where the [line breaking rules](#how-text-is-drawn-and-wrapped) allow it |
 | `editor_rows` `0x1537480`, `draw_editor_text` `0x1534BB0`, `editor_caret_position` `0x1536060`, `editor_anchor_position` `0x1535EB0` | a field of one row wraps its text at its width and shows the row the caret is on | the text stays one row and the field shows a part of it (below) |
 | `prefix_assign_block_*` (three calls of `std::string` assign) | cut a text at a byte limit | cut at the last whole grapheme. The original hooks the assign itself, which has 17,000 call sites; Mei replaces the three calls |
-| `destroy_editor` `0x1533D90` | destroys a field | forgets its undo history |
+| `destroy_editor` `0x1533D90` | destroys a field | forgets its undo history and its selection boxes |
+| `setup_editor` `0x1534100` | puts a field into another window | its selection boxes go along (`src/selection_boxes.cpp`) |
 | `focus_editor_ime_rect` `0x1535250`, `blur_editor_ime_rect` `0x15353F0`, `hide_editor` `0x15340A0`, `show_native_ime_candidates` `0x1764940` | focus, and SDL's window messages | the game's dispatch consumes Ctrl+Shift+Z before a field sees it, so Ctrl+Z with or without Shift comes from the window's messages while a field has the keyboard (the original's path, without its IME state). The IME's messages: see below |
-| `paint_editor_ime_rect` `0x1534250` | moves a field's caret | while the field has the keyboard, places the IME's windows at the caret (`ime_window.cpp`) |
+| `paint_editor_ime_rect` `0x1534250` | moves a field's caret | while the field has the keyboard, places the IME's windows at the caret (`ime_window.cpp`); also places a selection's boxes |
 
 - A field whose text is not all UTF-8 (a name from a save, in Windows-1252 or in both encodings)
   becomes UTF-8 once the player uses the field, with the caret and the selection at the same
@@ -625,8 +626,7 @@ In the original's order, from the lab's analysis:
 2. **The IME**: the composition drawn inside the field, as the original does (Mei shows the IME's
    own windows at the caret), and how it works with Anvil's overlay, which also takes text input.
    After this the typed query is always UTF-8, and the Windows-1252 conversion of
-   `src/game_text.cpp` can go. The original's selection boxes, which a selection across text of both
-   directions and fields of several rows need, come with it.
+   `src/game_text.cpp` can go. The original's selection boxes in fields of several rows come with it.
 
 The mod registry fix decides which mods load and does not belong in Mei.
 

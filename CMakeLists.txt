@@ -78,6 +78,10 @@ foreach(target unicode_layout font_atlas_assets shaped_paragraph fontpack)
     target_compile_options(${target} PRIVATE /utf-8 /EHsc)
 endforeach()
 
+# The boxes of a selection in text of both directions (src/selection_boxes.cpp).
+add_library(native_editor_selection STATIC ${UPSTREAM}/src/native_editor_selection.cpp)
+target_include_directories(native_editor_selection PUBLIC ${UPSTREAM}/include)
+
 # The Steam Rich Presence text as UTF-8 (Steam only; the GOG builds have no such call).
 add_library(native_steam_presence STATIC ${UPSTREAM}/src/native_steam_presence.cpp)
 target_link_libraries(native_steam_presence PUBLIC unicode_text)
@@ -88,7 +92,7 @@ target_link_libraries(legacy_text PUBLIC unicode_text native_script_bom)
 
 # C++17 as in the original: its u8"" literals are char there, char8_t in C++20.
 foreach(target unicode_text unicode_services unicode_search formatted_text unicode_editor glyph_registry native_script_bom
-               legacy_text native_steam_presence native_color_strip)
+               legacy_text native_steam_presence native_color_strip native_editor_selection)
     set_target_properties(${target} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
     target_compile_options(${target} PRIVATE /W4 /utf-8 /EHsc)
 endforeach()
@@ -180,11 +184,11 @@ target_compile_options(port_ime PRIVATE /W4 /utf-8 /EHsc)
 
 anvil_add_plugin(mei SOURCES src/plugin.cpp src/text_blocks.cpp src/text_input.cpp src/fonts.cpp src/script_lexer.cpp
     src/dates_titles.cpp src/glyph_pages.cpp src/achievement_hooks.cpp src/names.cpp src/sharp_text.cpp
-    src/map_shader.cpp src/one_line_fields.cpp src/shaped_text.cpp)
+    src/map_shader.cpp src/one_line_fields.cpp src/shaped_text.cpp src/selection_boxes.cpp)
 target_include_directories(mei PRIVATE include)
 target_link_libraries(mei PRIVATE port_search port_localisation port_text_drawing port_glyph_sets port_glyph_cells
     unicode_editor native_steam_presence native_color_strip port_cjk_format port_achievements
-    port_name_order port_ime port_shaping)
+    port_name_order port_ime port_shaping native_editor_selection)
 
 # The release package (`cmake --install build --component plugin --prefix dist/package`):
 # mei/ as Anvil loads it, with the licences of the code it holds. Mei's fonts are written
