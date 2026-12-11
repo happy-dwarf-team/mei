@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <vector>
 
 namespace unicode_patch {
 
@@ -27,6 +28,12 @@ std::optional<std::size_t> one_line_click(void* field, int x) noexcept;
 // In a one-row field with shaped text (shaped_text.hpp): the byte the caret moves to from `offset`
 // when it goes left or right on the screen, which in Arabic and Hebrew is on and back in the text.
 std::optional<std::size_t> one_line_arrow(void* field, std::size_t offset, bool right) noexcept;
+// In a one-row field with shaped text: where the selected letters it shows stand, from the left of
+// the text, in GUI units. Empty without a selection and for any other field.
+struct SelectedPart {
+    float x, width;
+};
+std::vector<SelectedPart> one_line_selection(void* outer);
 // The text box is gone.
 void forget_one_line(void* outer) noexcept;
 

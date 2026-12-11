@@ -1350,6 +1350,7 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x14DB940 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x14D54B0 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x14D54B0 }
 memory = "code"
+signature = "void* (void* graphics, const void* name, void* parent, uint8_t flags, void* output)"
 note = "function hook of the original (create_editor_sprite)"
 
 [symbol.destroy_editor]
@@ -1379,6 +1380,7 @@ build."eu4-1.37.5-steam-win64" = { rva = 0x1534100 }
 build."eu4-1.37.5.2-gog-win64" = { rva = 0x152B000 }
 build."eu4-1.37.5.0-gog-win64" = { rva = 0x152B000 }
 memory = "code"
+signature = "void (void* outer, void* parent)"
 note = "function hook of the original (setup_editor)"
 
 [symbol.assign_editor_prefix]
@@ -1470,6 +1472,16 @@ build."eu4-1.37.5.0-gog-win64" = { rva = 0x95690 }
 memory = "code"
 signature = "void (void* target)"
 note = "the game's std::string destructor (native_editor_text.cpp)"
+
+[symbol.delete_sprite]
+sha256 = "354D5E807FEC8E202109C4A5A5731A73C11D8C592279C9F53985489CE879F91C"
+size = 16
+build."eu4-1.37.5-steam-win64" = { rva = 0x14DB6A0 }
+build."eu4-1.37.5.2-gog-win64" = { rva = 0x14D5210 }
+build."eu4-1.37.5.0-gog-win64" = { rva = 0x14D5210 }
+memory = "code"
+signature = "void (void* graphics, void* sprite)"
+note = "the end of a sprite that create_editor_sprite made (the original's selection boxes)"
 
 [symbol.editor_move_caret]
 sha256 = "1CB39DE400D480095FBAB790374C8F8CFEB4310AF405941C2E8B143D6EB9DE26"
