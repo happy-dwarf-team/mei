@@ -189,7 +189,12 @@ void devanagari() {
             words.back().push_back(token.ink.glyph);
         check(token.advance >= 0, "the pen does not go back");
     }
-    check(words.size() == 2 && words[0] == words[1], "a mark stays with its word");
+    const bool together = words.size() == 2 && words[0] == words[1];
+    check(together, "a mark stays with its word");
+    if (!together)
+        for (const auto& token : page.lines(*twice).front())
+            std::printf("  %s glyph %u shift %d drop %d advance %d\n", token.ink.family.c_str(), token.ink.glyph,
+                        token.shift, token.drop, token.advance);
 }
 
 void cut_names() {
