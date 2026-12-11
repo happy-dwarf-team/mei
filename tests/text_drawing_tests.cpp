@@ -7,8 +7,11 @@
 
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <string>
+#include <string_view>
 #include <thread>
+#include <vector>
 
 namespace {
 
@@ -26,6 +29,22 @@ std::string utf8(const char8_t* text) { return reinterpret_cast<const char*>(tex
 using unicode_patch::Glyph;
 
 bool same(Glyph a, std::uint32_t index, std::uint32_t extra) { return a.index == index && a.extra == extra; }
+
+// The game's string append: inline up to 15 bytes, then in a block that the next one replaces.
+std::vector<std::unique_ptr<char[]>> g_blocks;
+void* append_to_word(void* target, const char* text, std::uint64_t size) {
+    auto& word = *static_cast<eu4unicode::EngineString*>(target);
+    std::string value(word.data(), word.size);
+    value.append(text, size);
+    if (value.size() > word.capacity) {
+        word.capacity = value.size() | 15;
+        g_blocks.push_back(std::make_unique<char[]>(word.capacity + 1));
+        word.storage.pointer = g_blocks.back().get();
+    }
+    std::memcpy(const_cast<char*>(word.data()), value.c_str(), value.size() + 1);
+    word.size = value.size();
+    return target;
+}
 
 // The original's decode_z (plugin.cpp) with its index, the character itself,
 // replaced by the glyph index of the game's fonts.
@@ -197,6 +216,23 @@ int text_drawing_tests() {
     check(row_end(colored, 15) == 13 || row_end(colored, 15) == 11, "single-byte colour codes");
     check(row_end("Offenberg Regiment", 5) == 5, "Latin text keeps the game's rows");
     check(row_end(utf8(u8"Offenberg的"), 4) == 4, "a name wider than the row");
+
+    // A word of a button's text that ends in an icon: the second byte of its closing '£' makes the
+    // game's string move, at 16 bytes off its inline storage and later to a larger block, and the
+    // register the game reads the word through has to follow (EU4 Unicode Patch's PR 23).
+    const std::string tail = "\xC2\xA3";
+    for (const std::string& start : {utf8(u8"§G100§!£dip") + "\xC2", "12345678901" + utf8(u8"§G100§!£manpower") + "\xC2",
+                                     utf8(u8"£dip") + "\xC2"}) {
+        g_blocks.clear();
+        eu4unicode::EngineString word{{}, 0, 15};
+        append_to_word(&word, start.data(), start.size());
+        std::uintptr_t first = 0;
+        std::memcpy(&first, &word.storage, sizeof first);
+        check(!append_icon_tail(word, "a", append_to_word, first) && word.size == start.size(), "not an icon's end");
+        check(append_icon_tail(word, tail.c_str(), append_to_word, first), "an icon's end");
+        const char* read = word.capacity >= 16 ? reinterpret_cast<const char*>(first) : word.storage.inline_bytes;
+        check(std::string_view(read, word.size) == start + "\xA3", "the game reads the word where it moved to");
+    }
 
     // The state between a routine's blocks is the thread's own, as the original's: text
     // laid out on another thread does not change what this one's next block reads.

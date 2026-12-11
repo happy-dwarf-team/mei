@@ -237,10 +237,7 @@ void button_icon_copy(Cpu& c) noexcept {
     std::uintptr_t source = c.rbp - 0x38;
     if (at<std::uint64_t>(c.rbp - 0x20) >= 0x10) source = at<std::uintptr_t>(source);
     source += c.r14;
-    if (icon_tail(source)) {
-        g.append_text(reinterpret_cast<void*>(c.rsp + 0x78), text(source + 1), 1);
-        c.r14 = low(c.r14 + 1);
-    }
+    if (append_icon_tail(at<EngineString>(c.rsp + 0x78), text(source), g.append_text, c.rbx)) c.r14 = low(c.r14 + 1);
     at<std::uint8_t>(c.rbp + c.rdx + 0xA0) = 0;
 }
 

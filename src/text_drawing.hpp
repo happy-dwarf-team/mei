@@ -21,6 +21,8 @@
 #include <memory>
 #include <string_view>
 
+#include "engine_string.hpp"
+
 namespace eu4unicode {
 class FormattedText;
 }
@@ -86,6 +88,14 @@ TextState& text_state() noexcept;
 // copy_scalar: copies the character at `source` to `destination` when it fits
 // and remembers its glyph for the measuring block after it.
 Glyph copy_glyph(const char* source, std::size_t remaining, char* destination, std::size_t available) noexcept;
+// After an icon's name in a button's text: the second byte of the UTF-8 '£' (C2 A3) that `source`
+// starts with goes to the end of `word`, the string the routine collects the word in, through
+// `append`, the game's own; false for any other character. The game keeps the first eight bytes of
+// the word's string, its pointer once it is longer than 15 bytes, in a register (`first`) and reads
+// the word through it, so it is read again: the append moves a word that no longer fits.
+bool append_icon_tail(eu4unicode::EngineString& word, const char* source,
+                      void* (*append)(void* target, const char* text, std::uint64_t size),
+                      std::uintptr_t& first) noexcept;
 // Whether the main text routine's own check for $ @ £ ¤ § may see a copied character.
 // After the copy block the game reads the character's last byte: right for § £ ¤
 // (C2 A7, C2 A3, C2 A4) and a single byte, but a character of several bytes that
