@@ -501,8 +501,9 @@ provinces in them.
 
 - A country's long name on the map is cut as before: the game keeps 45 bytes of it. The cut now falls
   between two characters.
-- A selection over text of both directions is marked between the caret and the selection's start only;
-  all of it is selected.
+- A selection over text of both directions is marked where its letters stand, in as many boxes as
+  that takes ([mei#139](https://github.com/happy-dwarf-team/mei/pull/139)); before, only between the
+  caret and the selection's start. Closing the field and opening it again leaves no box behind.
 - Not checked in the game: Khmer, Tibetan, Myanmar and the other Indian scripts, GOG, and a whole
   translation into one of these scripts (none for 1.37 is known).
 
